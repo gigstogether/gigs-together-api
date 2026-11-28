@@ -16,7 +16,9 @@ export class AdminCommunityService {
 
   async createCommunity(data: CommunityData): Promise<Community> {
     const community = await this.communityService.createCommunity(data);
-    await this.feedRevalidation.revalidateCommunityCatalog([community]);
+    if (community.isActive) {
+      await this.feedRevalidation.revalidateCommunityCatalog([community]);
+    }
     return community;
   }
 

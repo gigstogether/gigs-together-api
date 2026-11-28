@@ -176,6 +176,26 @@ describe('AdminCommunityController', () => {
     expect(findRecord).not.toHaveBeenCalled();
   });
 
+  it('should skip feed revalidation when creating an inactive Community', async () => {
+    const inactive = { ...COMMUNITY, isActive: false };
+    repository.create.mockResolvedValue(inactive);
+
+    await controller.createCommunityV1(inactive);
+
+    expect(revalidate).not.toHaveBeenCalled();
+  });
+
+  it('should refresh the catalog when activating an inactive Community', async () => {
+    repository.findById.mockResolvedValue({ ...COMMUNITY, isActive: false });
+
+    await controller.updateCommunityV1(
+      { id: COMMUNITY.id },
+      { isActive: true },
+    );
+
+    expect(revalidate).toHaveBeenCalledWith([COMMUNITY]);
+  });
+
   it('should refresh the catalog after reading the Community once when changing its slug', async () => {
     const updated = { ...COMMUNITY, slug: 'girona' };
     repository.update.mockResolvedValue(updated);
@@ -193,6 +213,9 @@ describe('AdminCommunityController', () => {
       controller.updateCommunityV1({ id: COMMUNITY.id }, { isActive: false }),
     ).resolves.toMatchObject({ isActive: false });
     expect(findRecord).not.toHaveBeenCalled();
+    expect(revalidate).toHaveBeenCalledWith([
+      { ...COMMUNITY, isActive: false },
+    ]);
   });
 
   it.each(['countryIso', 'slug', 'nameTranslationKey', 'timeZone', 'isActive'])(
