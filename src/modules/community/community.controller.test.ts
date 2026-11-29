@@ -40,6 +40,8 @@ describe('CommunityController', () => {
         nameTranslationKey: 'barcelona.name',
         timeZone: 'Europe/Madrid',
         isActive: true,
+        defaultLocalityId: '507f1f77bcf86cd799439044',
+        coverageLocalityIds: ['507f1f77bcf86cd799439044'],
       },
     ]);
 

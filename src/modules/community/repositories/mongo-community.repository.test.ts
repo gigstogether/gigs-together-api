@@ -13,6 +13,8 @@ const COMMUNITY_DOCUMENT = {
   countryIso: 'ES',
   slug: 'barcelona',
   nameTranslationKey: 'barcelona.name',
+  defaultLocalityId: new Types.ObjectId('507f1f77bcf86cd799439044'),
+  coverageLocalityIds: [new Types.ObjectId('507f1f77bcf86cd799439044')],
   timeZone: 'Europe/Madrid',
   isActive: true,
 };
@@ -21,6 +23,8 @@ const COMMUNITY_PROJECTION = {
   countryIso: 1,
   slug: 1,
   nameTranslationKey: 1,
+  defaultLocalityId: 1,
+  coverageLocalityIds: 1,
   timeZone: 1,
   isActive: 1,
 };
@@ -64,6 +68,8 @@ describe('MongoCommunityRepository', () => {
         countryIso: 'ES',
         slug: 'barcelona',
         nameTranslationKey: 'barcelona.name',
+        defaultLocalityId: '507f1f77bcf86cd799439044',
+        coverageLocalityIds: ['507f1f77bcf86cd799439044'],
         timeZone: 'Europe/Madrid',
         isActive: true,
       }),
@@ -77,6 +83,8 @@ describe('MongoCommunityRepository', () => {
       countryIso: 'ES',
       slug: 'barcelona',
       nameTranslationKey: 'barcelona.name',
+      defaultLocalityId: '507f1f77bcf86cd799439044',
+      coverageLocalityIds: ['507f1f77bcf86cd799439044'],
       timeZone: 'Europe/Madrid',
       isActive: true,
     });
@@ -108,11 +116,17 @@ describe('MongoCommunityRepository', () => {
     await expect(
       repository.update({
         id: COMMUNITY_ID,
-        expected: COMMUNITY_DOCUMENT,
+        expected: {
+          ...COMMUNITY_DOCUMENT,
+          defaultLocalityId: '507f1f77bcf86cd799439044',
+          coverageLocalityIds: ['507f1f77bcf86cd799439044'],
+        },
         data: {
           countryIso: 'ES',
           slug: 'barcelona',
           nameTranslationKey: 'barcelona.name',
+          defaultLocalityId: '507f1f77bcf86cd799439044',
+          coverageLocalityIds: ['507f1f77bcf86cd799439044'],
           timeZone: 'Europe/Madrid',
           isActive: false,
         },
@@ -121,6 +135,9 @@ describe('MongoCommunityRepository', () => {
     expect(updateMock).toHaveBeenCalledWith(
       expect.objectContaining({
         nameTranslationKey: 'barcelona.name',
+
+        defaultLocalityId: new Types.ObjectId('507f1f77bcf86cd799439044'),
+        coverageLocalityIds: [new Types.ObjectId('507f1f77bcf86cd799439044')],
         isActive: true,
       }),
       expect.any(Object),
@@ -135,11 +152,17 @@ describe('MongoCommunityRepository', () => {
     await expect(
       repository.update({
         id: COMMUNITY_ID,
-        expected: COMMUNITY_DOCUMENT,
+        expected: {
+          ...COMMUNITY_DOCUMENT,
+          defaultLocalityId: '507f1f77bcf86cd799439044',
+          coverageLocalityIds: ['507f1f77bcf86cd799439044'],
+        },
         data: {
           countryIso: 'ES',
           slug: 'barcelona',
           nameTranslationKey: 'barcelona.name',
+          defaultLocalityId: '507f1f77bcf86cd799439044',
+          coverageLocalityIds: ['507f1f77bcf86cd799439044'],
           timeZone: 'Europe/Madrid',
           isActive: false,
         },
@@ -157,6 +180,8 @@ describe('MongoCommunityRepository', () => {
       countryIso: 'ES',
       slug: 'barcelona',
       nameTranslationKey: 'barcelona.name',
+      defaultLocalityId: '507f1f77bcf86cd799439044',
+      coverageLocalityIds: ['507f1f77bcf86cd799439044'],
       timeZone: 'Europe/Madrid',
       isActive: true,
     });

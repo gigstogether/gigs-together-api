@@ -5,6 +5,8 @@ export interface V1AdminCommunityResponseBody {
   nameTranslationKey: string;
   timeZone: string;
   isActive: boolean;
+  defaultLocalityId: string;
+  coverageLocalityIds: string[];
 }
 
 export interface V1AdminCommunitiesListResponseBody {

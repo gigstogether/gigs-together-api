@@ -11,7 +11,8 @@ and Venue persistence and lookup. It does not own Community persistence, Gig mod
 workflows, or calendar integration.
 
 `CommunityModule` owns Community persistence, public catalog reads, and lookup by ID or route. It depends on
-`LocationModule` through `CountryService` to verify that every Community references a supported country.
+`LocationModule` through `CountryService` to verify supported countries and through `LocalityService` to validate
+Community geography references.
 
 Current persistence:
 
@@ -132,6 +133,8 @@ The current Community model contains:
 - `nameTranslationKey`, used with the fixed `community` namespace to get the localized Community name
 - `timeZone`, stored as an IANA time-zone identifier for Community-level scheduling
 - `isActive`, which controls new assignments and public catalog visibility
+- a required `defaultLocalityId`, which references the starting Locality for future suggestion-form defaults
+- required `coverageLocalityIds`, a non-empty list of distinct Locality references that includes the default Locality
 
 Community does not also store a canonical `name`. Its label is translatable UI content, while Locality and Venue names
 are canonical catalog data.
@@ -139,9 +142,12 @@ are canonical catalog data.
 The pair `countryIso + slug` is unique. The opaque `id`, rather than the slug, is stored on Gigs and GigCandidates so a
 route slug can change without rewriting all relationships.
 
-The initial model intentionally has no default Community, custom sort position, or geographic coverage. The existing
-Barcelona entry route remains an explicit application decision until the product introduces a Community chooser or
-another root-route policy.
+Geography references are stored as MongoDB ObjectIds and mapped to string IDs at the repository boundary. Creation and
+updates verify every covered Locality through `LocalityService`. Coverage may span countries; `countryIso` identifies
+the audience route and does not restrict physical event locations. Community time zone remains an independent setting.
+
+The model has no default Community or custom sort position. The existing Barcelona entry route remains an explicit
+application decision until the product introduces a Community chooser or another root-route policy.
 
 ## Community Routes and Catalog
 
@@ -163,6 +169,7 @@ GET /v1/communities
 
 The response exposes `nameTranslationNamespace: "community"` once at the catalog level and contains a `communities`
 array. The endpoint returns active Communities only, so `isActive` is intentionally omitted from the wire contract.
+Geography settings are currently exposed only by the admin API; the public catalog contract is unchanged.
 
 ## Community Administration
 
@@ -177,9 +184,15 @@ The authenticated admin API exposes:
 - `POST /v1/admin/communities` — create a Community (`201`)
 - `PATCH /v1/admin/communities/:id` — change country, slug, name translation key, time zone, or active state
 
+Create requests require `defaultLocalityId` and `coverageLocalityIds`; patch requests may update either field while
+preserving the combined geography constraints. Both are returned in admin responses. The existing create/edit dialog
+selects a default Locality and multiple coverage Localities. Selecting a default adds it to coverage, where it cannot be
+removed until another default is selected. If no Locality exists, one must be created in Locations first.
+
 Duplicate country/slug pairs return `409`. Deactivation removes Communities from the public catalog and prevents new
-assignments while retaining historical references. Community writes invalidate the public catalog and all Community feed
-routes through the existing frontend revalidation integration.
+assignments while retaining historical references. Active Community creation and Community updates invalidate the public
+catalog and all Community feed routes through the existing frontend revalidation integration. Inactive creation skips
+revalidation.
 
 Updates also return `409` if the checked Community snapshot changes before the database write.
 
@@ -191,7 +204,7 @@ owns the default for locale selection, translations, Telegram templates, and Cal
 repositories.
 
 TODO: Add Community deletion in a separate change, including Gig and GigCandidate reference checks and protection
-against concurrent assignments.
+against concurrent assignments. The last remaining Community must not be deleted.
 
 ## Community Assignments
 
@@ -261,6 +274,14 @@ same Locality.
 
 ## Migration and Legacy Cleanup
 
+Before deploying the required Community geography fields, run `1795824000000-add-community-locality-geography` in
+dry-run mode, inspect its report, and apply it before starting the new backend. Pause Community edits during this
+deployment. The explicit assignment is `ES/barcelona` to the sole `ES` Locality named `Barcelona`, initially covering
+only that Locality. Missing or ambiguous matches, unconfigured Communities without an explicit mapping, and invalid
+existing geography block all writes during preflight. Existing valid geography is preserved, and rerunning the migration
+is safe. There is no runtime fallback for unmigrated Communities. The migration is one-way; rollback requires a
+deployment rollback and an explicit data migration.
+
 The one-way migration `1794787200000-bootstrap-legacy-location-assignments` mapped the audited legacy Venue strings to
 canonical Venue records and created or reused their Localities. It assigned `venueIds` to every Gig, assigned
 `gigDraft.venueIds` to candidates with a Venue, and used a temporary `localityId` for incomplete non-approved
@@ -278,9 +299,9 @@ are not dropped by the data cleanup migration.
 
 ## Geographic Suggestions
 
-Geographic coverage is not part of the initial Community persistence model. A later increment may use explicit Country
-and Locality coverage to suggest Communities during moderation. Radius-based matching may be added after Venue has a
-reliable coordinate source.
+Community geography settings are persisted and editable in administration. Applying `defaultLocalityId` in the public
+suggestion form and using `coverageLocalityIds` to suggest additional Communities during moderation are later
+increments. Radius-based matching may be added after Venue has a reliable coordinate source.
 
 Suggestions never mutate assignments on their own. The source Community provides the initial assignment, geography
 supplies additional suggestions, and the admin confirms the final `communityIds`. Manual editorial relevance takes
@@ -299,6 +320,7 @@ precedence over physical distance.
 - Community lookup by ID and route
 - active Community catalog reads
 - validation of Community country references through `CountryService`
+- validation of default and coverage Locality references through `LocalityService`
 - future geography-to-Community suggestion rules and orchestration
 
 Downstream feature modules own their application behavior:

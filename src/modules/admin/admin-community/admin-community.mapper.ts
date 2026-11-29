@@ -18,6 +18,8 @@ export function mapV1AdminCommunityCreateRequest(
     nameTranslationKey: body.nameTranslationKey,
     timeZone: body.timeZone,
     isActive: body.isActive,
+    defaultLocalityId: body.defaultLocalityId,
+    coverageLocalityIds: body.coverageLocalityIds,
   };
 }
 
@@ -32,6 +34,10 @@ export function mapV1AdminCommunityUpdateRequest(
     params.nameTranslationKey = body.nameTranslationKey;
   if (body.timeZone !== undefined) params.timeZone = body.timeZone;
   if (body.isActive !== undefined) params.isActive = body.isActive;
+  if (body.defaultLocalityId !== undefined)
+    params.defaultLocalityId = body.defaultLocalityId;
+  if (body.coverageLocalityIds !== undefined)
+    params.coverageLocalityIds = body.coverageLocalityIds;
   return params;
 }
 
@@ -45,5 +51,7 @@ export function mapV1AdminCommunityResponse(
     nameTranslationKey: community.nameTranslationKey,
     timeZone: community.timeZone,
     isActive: community.isActive,
+    defaultLocalityId: community.defaultLocalityId,
+    coverageLocalityIds: community.coverageLocalityIds,
   };
 }

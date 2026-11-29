@@ -4,6 +4,8 @@ export interface CommunityData {
   nameTranslationKey: string;
   timeZone: string;
   isActive: boolean;
+  defaultLocalityId: string;
+  coverageLocalityIds: string[];
 }
 
 export interface Community extends CommunityData {

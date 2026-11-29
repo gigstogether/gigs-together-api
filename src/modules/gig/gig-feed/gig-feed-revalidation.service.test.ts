@@ -17,6 +17,8 @@ const BARCELONA_COMMUNITY: Community = {
   countryIso: 'ES',
   slug: 'barcelona',
   nameTranslationKey: 'barcelona.name',
+  defaultLocalityId: '507f1f77bcf86cd799439044',
+  coverageLocalityIds: ['507f1f77bcf86cd799439044'],
   timeZone: 'Europe/Madrid',
   isActive: true,
 };
@@ -25,6 +27,8 @@ const GIRONA_COMMUNITY: Community = {
   countryIso: 'ES',
   slug: 'girona',
   nameTranslationKey: 'girona.name',
+  defaultLocalityId: '507f1f77bcf86cd799439044',
+  coverageLocalityIds: ['507f1f77bcf86cd799439044'],
   timeZone: 'Europe/Madrid',
   isActive: false,
 };

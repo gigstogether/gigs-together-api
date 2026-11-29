@@ -6,6 +6,8 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { CommunityRouteConflictError } from './community.errors';
+import { LocalityService } from '@modules/location/locality/locality.service';
+import { LOCALITY_REPOSITORY } from '@modules/location/locality/repositories/locality.repository';
 import { CountryService } from '@modules/location/country/country.service';
 import { TranslationService } from '@modules/translation/translation.service';
 import type { StoredTranslationRecord } from '@modules/translation/types/translation-record.types';
@@ -17,6 +19,8 @@ const COMMUNITY = {
   countryIso: 'ES',
   slug: 'barcelona',
   nameTranslationKey: 'barcelona.name',
+  defaultLocalityId: '507f1f77bcf86cd799439044',
+  coverageLocalityIds: ['507f1f77bcf86cd799439044'],
   timeZone: 'Europe/Madrid',
   isActive: true,
 };
@@ -43,10 +47,23 @@ describe('CommunityService', () => {
   const createMock = vi.fn();
   const updateMock = vi.fn();
   const findAllMock = vi.fn();
+  const localityFindByIds = vi.fn();
   const findRecordMock = vi.fn<TranslationService['findRecord']>();
 
   beforeEach(async () => {
     createMock.mockReset();
+    localityFindByIds.mockReset();
+    localityFindByIds.mockImplementation((ids: string[]) =>
+      Promise.resolve(
+        ids.map((id) => ({
+          id,
+          countryIso: 'ES',
+          name: 'Barcelona',
+          aliases: [],
+          timeZone: 'Europe/Madrid',
+        })),
+      ),
+    );
     updateMock.mockReset();
     findAllMock.mockReset();
     findActiveMock.mockReset();
@@ -61,6 +78,11 @@ describe('CommunityService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         CommunityService,
+        LocalityService,
+        {
+          provide: LOCALITY_REPOSITORY,
+          useValue: { findByIds: localityFindByIds },
+        },
         {
           provide: COMMUNITY_REPOSITORY,
           useValue: {
@@ -87,6 +109,77 @@ describe('CommunityService', () => {
     service = module.get<CommunityService>(CommunityService);
   });
 
+  it('should validate every coverage Locality before saving geography', async () => {
+    createMock.mockResolvedValue(COMMUNITY);
+    await service.createCommunity(COMMUNITY);
+    expect(localityFindByIds).toHaveBeenCalledWith(
+      COMMUNITY.coverageLocalityIds,
+    );
+  });
+
+  it('should reject geography when a referenced Locality does not exist', async () => {
+    localityFindByIds.mockResolvedValue([]);
+    const creation = service.createCommunity(COMMUNITY);
+    await expect(creation).rejects.toBeInstanceOf(NotFoundException);
+    await expect(creation).rejects.toThrow('does not exist');
+    expect(createMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    {
+      defaultLocalityId: 'invalid',
+      coverageLocalityIds: ['507f1f77bcf86cd799439044'],
+    },
+    { defaultLocalityId: '507f1f77bcf86cd799439044', coverageLocalityIds: [] },
+    {
+      defaultLocalityId: '507f1f77bcf86cd799439044',
+      coverageLocalityIds: ['507f1f77bcf86cd799439055'],
+    },
+    {
+      defaultLocalityId: '507f1f77bcf86cd799439044',
+      coverageLocalityIds: [
+        '507f1f77bcf86cd799439044',
+        '507f1f77bcf86cd799439044',
+      ],
+    },
+  ])(
+    'should reject invalid locality geography before persistence',
+    async (geography) => {
+      await expect(
+        service.createCommunity({ ...COMMUNITY, ...geography }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(createMock).not.toHaveBeenCalled();
+    },
+  );
+
+  it('should accept a geography-only update when the default is included in coverage', async () => {
+    const updated = {
+      ...COMMUNITY,
+      defaultLocalityId: '507f1f77bcf86cd799439055',
+      coverageLocalityIds: [
+        '507f1f77bcf86cd799439044',
+        '507f1f77bcf86cd799439055',
+      ],
+    };
+    findByIdMock.mockResolvedValue(COMMUNITY);
+    updateMock.mockResolvedValue(updated);
+    await expect(
+      service.updateCommunity({
+        id: COMMUNITY_ID,
+        defaultLocalityId: updated.defaultLocalityId,
+        coverageLocalityIds: updated.coverageLocalityIds,
+      }),
+    ).resolves.toEqual(updated);
+    expect(updateMock).toHaveBeenCalledWith({
+      id: COMMUNITY_ID,
+      data: expect.objectContaining({
+        defaultLocalityId: updated.defaultLocalityId,
+        coverageLocalityIds: updated.coverageLocalityIds,
+      }),
+      expected: COMMUNITY,
+    });
+  });
+
   it('should include inactive Communities when reading the admin catalog', async () => {
     const inactive = { ...COMMUNITY, isActive: false };
     findAllMock.mockResolvedValue([inactive]);
@@ -101,6 +194,8 @@ describe('CommunityService', () => {
         countryIso: ' es ',
         slug: ' Barcelona ',
         nameTranslationKey: ' barcelona.name ',
+        defaultLocalityId: '507f1f77bcf86cd799439044',
+        coverageLocalityIds: ['507f1f77bcf86cd799439044'],
         timeZone: ' Europe/Madrid ',
       }),
     ).resolves.toEqual(COMMUNITY);
@@ -108,6 +203,8 @@ describe('CommunityService', () => {
       countryIso: 'ES',
       slug: 'barcelona',
       nameTranslationKey: 'barcelona.name',
+      defaultLocalityId: '507f1f77bcf86cd799439044',
+      coverageLocalityIds: ['507f1f77bcf86cd799439044'],
       timeZone: 'Europe/Madrid',
       isActive: true,
     });
@@ -166,6 +263,8 @@ describe('CommunityService', () => {
       service.updateCommunity({
         id: COMMUNITY_ID,
         nameTranslationKey: 'girona.name',
+        defaultLocalityId: '507f1f77bcf86cd799439044',
+        coverageLocalityIds: ['507f1f77bcf86cd799439044'],
       }),
     ).rejects.toBeInstanceOf(BadRequestException);
     expect(findRecordMock).toHaveBeenCalledWith({
@@ -247,6 +346,8 @@ describe('CommunityService', () => {
         countryIso: 'ES',
         slug: 'barcelona',
         nameTranslationKey: 'barcelona.name',
+        defaultLocalityId: '507f1f77bcf86cd799439044',
+        coverageLocalityIds: ['507f1f77bcf86cd799439044'],
         timeZone: 'Europe/Madrid',
         isActive: false,
       },

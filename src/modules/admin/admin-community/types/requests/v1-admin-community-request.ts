@@ -1,6 +1,9 @@
 import { Transform } from 'class-transformer';
 import {
   IsBoolean,
+  IsArray,
+  ArrayNotEmpty,
+  ArrayUnique,
   IsISO31661Alpha2,
   IsMongoId,
   IsString,
@@ -48,6 +51,15 @@ export class V1AdminCommunityCreateBodyDto {
 
   @IsBoolean()
   isActive!: boolean;
+
+  @IsMongoId()
+  defaultLocalityId!: string;
+
+  @IsArray()
+  @ArrayNotEmpty()
+  @ArrayUnique()
+  @IsMongoId({ each: true })
+  coverageLocalityIds!: string[];
 }
 
 export class V1AdminCommunityPatchBodyDto {
@@ -84,4 +96,15 @@ export class V1AdminCommunityPatchBodyDto {
   @ValidateIf((_object: unknown, value: unknown) => value !== undefined)
   @IsBoolean()
   isActive?: boolean;
+
+  @ValidateIf((_object: unknown, value: unknown) => value !== undefined)
+  @IsMongoId()
+  defaultLocalityId?: string;
+
+  @ValidateIf((_object: unknown, value: unknown) => value !== undefined)
+  @IsArray()
+  @ArrayNotEmpty()
+  @ArrayUnique()
+  @IsMongoId({ each: true })
+  coverageLocalityIds?: string[];
 }

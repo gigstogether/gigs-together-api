@@ -15,6 +15,7 @@ import { DEFAULT_LOCALE_ISO } from '@modules/locale/locale.constants';
 import { isValidIanaTimeZone } from '@shared/utils/is-valid-iana-time-zone';
 import { CommunityRouteConflictError } from './community.errors';
 import { CountryService } from '@modules/location/country/country.service';
+import { LocalityService } from '@modules/location/locality/locality.service';
 import { COMMUNITY_REPOSITORY } from './repositories/community.repository';
 import type { CommunityRepository } from './repositories/community.repository';
 import type { Community, CommunityData } from './types/community.types';
@@ -31,6 +32,8 @@ export interface UpdateCommunityParams {
   nameTranslationKey?: string;
   timeZone?: string;
   isActive?: boolean;
+  defaultLocalityId?: string;
+  coverageLocalityIds?: string[];
 }
 
 @Injectable()
@@ -40,6 +43,7 @@ export class CommunityService {
     private readonly communityRepository: CommunityRepository,
     private readonly countryService: CountryService,
     private readonly translationService: TranslationService,
+    private readonly localityService: LocalityService,
   ) {}
 
   async findAll(): Promise<Community[]> {
@@ -58,6 +62,9 @@ export class CommunityService {
 
   async createCommunity(data: CommunityData): Promise<Community> {
     const normalized = this.normalizeCommunityData(data);
+    await this.localityService.getLocalitiesByIds(
+      normalized.coverageLocalityIds,
+    );
     if (normalized.isActive) {
       await this.requireCommunityName(normalized.nameTranslationKey);
     }
@@ -74,7 +81,9 @@ export class CommunityService {
       params.slug === undefined &&
       params.nameTranslationKey === undefined &&
       params.timeZone === undefined &&
-      params.isActive === undefined
+      params.isActive === undefined &&
+      params.defaultLocalityId === undefined &&
+      params.coverageLocalityIds === undefined
     ) {
       throw new BadRequestException(
         'Community update must include at least one field',
@@ -89,7 +98,11 @@ export class CommunityService {
         params.nameTranslationKey ?? existing.nameTranslationKey,
       timeZone: params.timeZone ?? existing.timeZone,
       isActive: params.isActive ?? existing.isActive,
+      defaultLocalityId: params.defaultLocalityId ?? existing.defaultLocalityId,
+      coverageLocalityIds:
+        params.coverageLocalityIds ?? existing.coverageLocalityIds,
     });
+    await this.localityService.getLocalitiesByIds(data.coverageLocalityIds);
     if (data.isActive) {
       await this.requireCommunityName(data.nameTranslationKey);
     }
@@ -139,6 +152,10 @@ export class CommunityService {
       nameTranslationKey: data.nameTranslationKey.trim(),
       timeZone: data.timeZone.trim(),
       isActive: data.isActive,
+      defaultLocalityId: data.defaultLocalityId.toLowerCase(),
+      coverageLocalityIds: data.coverageLocalityIds.map((id) =>
+        id.toLowerCase(),
+      ),
     };
     if (!this.countryService.hasCountry(normalized.countryIso)) {
       throw new BadRequestException(
@@ -162,6 +179,29 @@ export class CommunityService {
     if (!isValidIanaTimeZone(normalized.timeZone)) {
       throw new BadRequestException(
         'Community timeZone must be a valid IANA time zone',
+      );
+    }
+    if (
+      !/^[a-f\d]{24}$/.test(normalized.defaultLocalityId) ||
+      normalized.coverageLocalityIds.some((id) => !/^[a-f\d]{24}$/.test(id))
+    ) {
+      throw new BadRequestException(
+        'Community Locality ids must be valid ObjectIds',
+      );
+    }
+    if (
+      new Set(normalized.coverageLocalityIds).size !==
+      normalized.coverageLocalityIds.length
+    ) {
+      throw new BadRequestException(
+        'Community coverage must not contain duplicate Localities',
+      );
+    }
+    if (
+      !normalized.coverageLocalityIds.includes(normalized.defaultLocalityId)
+    ) {
+      throw new BadRequestException(
+        'Community coverage must include its default Locality',
       );
     }
     return normalized;

@@ -15,6 +15,8 @@ import { AuthenticatedUserGuard } from '@modules/auth/guards/authenticated-user.
 import { AdminGuard } from '@modules/auth/guards/admin.guard';
 import { CommunityService } from '@modules/community/community.service';
 import { COMMUNITY_REPOSITORY } from '@modules/community/repositories/community.repository';
+import { LocalityService } from '@modules/location/locality/locality.service';
+import { LOCALITY_REPOSITORY } from '@modules/location/locality/repositories/locality.repository';
 import { CountryService } from '@modules/location/country/country.service';
 import { GigFeedRevalidationService } from '@modules/gig/gig-feed/gig-feed-revalidation.service';
 import { TranslationService } from '@modules/translation/translation.service';
@@ -31,6 +33,8 @@ const COMMUNITY = {
   countryIso: 'ES',
   slug: 'barcelona',
   nameTranslationKey: 'barcelona.name',
+  defaultLocalityId: '507f1f77bcf86cd799439044',
+  coverageLocalityIds: ['507f1f77bcf86cd799439044'],
   timeZone: 'Europe/Madrid',
   isActive: true,
 };
@@ -45,6 +49,7 @@ describe('AdminCommunityController', () => {
   };
   const findRecord = vi.fn<TranslationService['findRecord']>();
   const revalidate = vi.fn();
+  const localityFindByIds = vi.fn();
   const pipe = new ValidationPipe({
     transform: true,
     whitelist: true,
@@ -53,6 +58,18 @@ describe('AdminCommunityController', () => {
 
   beforeEach(async () => {
     vi.resetAllMocks();
+    localityFindByIds.mockReset();
+    localityFindByIds.mockImplementation((ids: string[]) =>
+      Promise.resolve(
+        ids.map((id) => ({
+          id,
+          countryIso: 'ES',
+          name: 'Barcelona',
+          aliases: [],
+          timeZone: 'Europe/Madrid',
+        })),
+      ),
+    );
     repository.findById.mockResolvedValue(COMMUNITY);
     repository.create.mockResolvedValue(COMMUNITY);
     repository.update.mockResolvedValue(COMMUNITY);
@@ -80,6 +97,11 @@ describe('AdminCommunityController', () => {
       controllers: [AdminCommunityController],
       providers: [
         CommunityService,
+        LocalityService,
+        {
+          provide: LOCALITY_REPOSITORY,
+          useValue: { findByIds: localityFindByIds },
+        },
         AdminCommunityService,
         CountryService,
         { provide: COMMUNITY_REPOSITORY, useValue: repository },
@@ -139,6 +161,8 @@ describe('AdminCommunityController', () => {
         countryIso: ' es ',
         slug: ' Barcelona ',
         nameTranslationKey: ' barcelona.name ',
+        defaultLocalityId: '507f1f77bcf86cd799439044',
+        coverageLocalityIds: ['507f1f77bcf86cd799439044'],
         timeZone: ' Europe/Madrid ',
         isActive: true,
       },
@@ -151,6 +175,8 @@ describe('AdminCommunityController', () => {
       countryIso: 'ES',
       slug: 'barcelona',
       nameTranslationKey: 'barcelona.name',
+      defaultLocalityId: '507f1f77bcf86cd799439044',
+      coverageLocalityIds: ['507f1f77bcf86cd799439044'],
       timeZone: 'Europe/Madrid',
       isActive: true,
     });
@@ -218,13 +244,70 @@ describe('AdminCommunityController', () => {
     ]);
   });
 
-  it.each(['countryIso', 'slug', 'nameTranslationKey', 'timeZone', 'isActive'])(
-    'should reject null when patching %s',
-    async (field) => {
+  it('should persist geography when patching the default and coverage together', async () => {
+    const geography = {
+      defaultLocalityId: '507f1f77bcf86cd799439055',
+      coverageLocalityIds: [
+        COMMUNITY.defaultLocalityId,
+        '507f1f77bcf86cd799439055',
+      ],
+    };
+    const updated = { ...COMMUNITY, ...geography };
+    repository.update.mockResolvedValue(updated);
+    const body = await pipe.transform(geography, {
+      type: 'body',
+      metatype: V1AdminCommunityPatchBodyDto,
+    });
+
+    await expect(
+      controller.updateCommunityV1({ id: COMMUNITY.id }, body),
+    ).resolves.toEqual(updated);
+    expect(repository.update).toHaveBeenCalledWith({
+      id: COMMUNITY.id,
+      data: expect.objectContaining(geography),
+      expected: COMMUNITY,
+    });
+  });
+
+  it.each([
+    'countryIso',
+    'slug',
+    'nameTranslationKey',
+    'timeZone',
+    'isActive',
+    'defaultLocalityId',
+    'coverageLocalityIds',
+  ])('should reject null when patching %s', async (field) => {
+    await expect(
+      pipe.transform(
+        { [field]: null },
+        { type: 'body', metatype: V1AdminCommunityPatchBodyDto },
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it.each([
+    { defaultLocalityId: undefined },
+    { coverageLocalityIds: undefined },
+    { coverageLocalityIds: [] },
+    {
+      coverageLocalityIds: [
+        COMMUNITY.defaultLocalityId,
+        COMMUNITY.defaultLocalityId,
+      ],
+    },
+    { coverageLocalityIds: ['invalid'] },
+  ])(
+    'should reject invalid geography when validating a creation request',
+    async (geography) => {
+      const { id: _id, ...body } = COMMUNITY;
       await expect(
         pipe.transform(
-          { [field]: null },
-          { type: 'body', metatype: V1AdminCommunityPatchBodyDto },
+          { ...body, ...geography },
+          {
+            type: 'body',
+            metatype: V1AdminCommunityCreateBodyDto,
+          },
         ),
       ).rejects.toBeInstanceOf(BadRequestException);
     },

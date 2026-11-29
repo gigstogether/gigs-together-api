@@ -10,6 +10,8 @@ function createCommunityDocument(): CommunityLeanDocument {
     countryIso: 'ES',
     slug: 'barcelona',
     nameTranslationKey: 'barcelona.name',
+    defaultLocalityId: new Types.ObjectId('507f1f77bcf86cd799439044'),
+    coverageLocalityIds: [new Types.ObjectId('507f1f77bcf86cd799439044')],
     timeZone: 'Europe/Madrid',
     isActive: true,
   };
@@ -24,6 +26,8 @@ describe('CommunityRepositoryMapper', () => {
       countryIso: 'ES',
       slug: 'barcelona',
       nameTranslationKey: 'barcelona.name',
+      defaultLocalityId: '507f1f77bcf86cd799439044',
+      coverageLocalityIds: ['507f1f77bcf86cd799439044'],
       timeZone: 'Europe/Madrid',
       isActive: true,
     });
@@ -35,6 +39,22 @@ describe('CommunityRepositoryMapper', () => {
 
     expect(() => CommunityRepositoryMapper.toCommunity(doc)).toThrow(
       'Community _id must be an ObjectId',
+    );
+  });
+
+  it('should reject missing default Locality data instead of guessing a default', () => {
+    const doc = createCommunityDocument();
+    doc.defaultLocalityId = undefined;
+    expect(() => CommunityRepositoryMapper.toCommunity(doc)).toThrow(
+      'Community defaultLocalityId must be an ObjectId',
+    );
+  });
+
+  it('should reject coverage without the default Locality', () => {
+    const doc = createCommunityDocument();
+    doc.coverageLocalityIds = [];
+    expect(() => CommunityRepositoryMapper.toCommunity(doc)).toThrow(
+      'include its default',
     );
   });
 

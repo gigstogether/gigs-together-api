@@ -22,6 +22,8 @@ const COMMUNITY_PROJECTION = {
   nameTranslationKey: 1,
   timeZone: 1,
   isActive: 1,
+  defaultLocalityId: 1,
+  coverageLocalityIds: 1,
 } as const;
 
 const COMMUNITY_SORT = { countryIso: 1, slug: 1 } as const;
@@ -35,7 +37,7 @@ export class MongoCommunityRepository implements CommunityRepository {
 
   async create(data: CommunityData): Promise<Community> {
     try {
-      const doc = await this.communityModel.create(data);
+      const doc = await this.communityModel.create(this.toMongoData(data));
       return CommunityRepositoryMapper.toCommunity(
         doc.toObject<CommunityLeanDocument>(),
       );
@@ -64,8 +66,14 @@ export class MongoCommunityRepository implements CommunityRepository {
             nameTranslationKey: params.expected.nameTranslationKey,
             timeZone: params.expected.timeZone,
             isActive: params.expected.isActive,
+            defaultLocalityId: new Types.ObjectId(
+              params.expected.defaultLocalityId,
+            ),
+            coverageLocalityIds: params.expected.coverageLocalityIds.map(
+              (id) => new Types.ObjectId(id),
+            ),
           },
-          { $set: params.data },
+          { $set: this.toMongoData(params.data) },
           {
             returnDocument: 'after',
             runValidators: true,
@@ -78,6 +86,16 @@ export class MongoCommunityRepository implements CommunityRepository {
     } catch (e) {
       this.throwWriteError(e);
     }
+  }
+
+  private toMongoData(data: CommunityData) {
+    return {
+      ...data,
+      defaultLocalityId: new Types.ObjectId(data.defaultLocalityId),
+      coverageLocalityIds: data.coverageLocalityIds.map(
+        (id) => new Types.ObjectId(id),
+      ),
+    };
   }
 
   private toObjectId(id: string): Types.ObjectId {
