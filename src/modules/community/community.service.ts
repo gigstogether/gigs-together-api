@@ -19,6 +19,11 @@ import { LocalityService } from '@modules/location/locality/locality.service';
 import { COMMUNITY_REPOSITORY } from './repositories/community.repository';
 import type { CommunityRepository } from './repositories/community.repository';
 import type { Community, CommunityData } from './types/community.types';
+import type { Locality } from '@modules/location/locality/types/locality.types';
+
+export interface CommunityWithDefaultLocality extends Community {
+  defaultLocality: Locality;
+}
 
 export interface FindCommunityByRouteParams {
   countryIso: string;
@@ -50,6 +55,28 @@ export class CommunityService {
     const communities = await this.communityRepository.findAll();
     this.assertCountriesExist(communities);
     return communities;
+  }
+
+  async findActiveWithGeography(): Promise<CommunityWithDefaultLocality[]> {
+    const communities = await this.findActive();
+    const localityIds = [
+      ...new Set(communities.map((community) => community.defaultLocalityId)),
+    ];
+    const localities =
+      await this.localityService.getLocalitiesByIds(localityIds);
+    const localitiesById = new Map(
+      localities.map((locality) => [locality.id, locality]),
+    );
+
+    return communities.map((community) => {
+      const defaultLocality = localitiesById.get(community.defaultLocalityId);
+      if (defaultLocality === undefined) {
+        throw new Error(
+          'Community default Locality must be present in the loaded catalog',
+        );
+      }
+      return { ...community, defaultLocality };
+    });
   }
 
   async getById(id: string): Promise<Community> {

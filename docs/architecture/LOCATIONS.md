@@ -133,7 +133,7 @@ The current Community model contains:
 - `nameTranslationKey`, used with the fixed `community` namespace to get the localized Community name
 - `timeZone`, stored as an IANA time-zone identifier for Community-level scheduling
 - `isActive`, which controls new assignments and public catalog visibility
-- a required `defaultLocalityId`, which references the starting Locality for future suggestion-form defaults
+- a required `defaultLocalityId`, which references the starting Locality for suggestion-form defaults
 - required `coverageLocalityIds`, a non-empty list of distinct Locality references that includes the default Locality
 
 Community does not also store a canonical `name`. Its label is translatable UI content, while Locality and Venue names
@@ -164,12 +164,29 @@ Community `id` and use that ID for stored relationships.
 The public active Community catalog is exposed as:
 
 ```text
-GET /v1/communities
+GET /v2/communities
 ```
 
 The response exposes `nameTranslationNamespace: "community"` once at the catalog level and contains a `communities`
-array. The endpoint returns active Communities only, so `isActive` is intentionally omitted from the wire contract.
-Geography settings are currently exposed only by the admin API; the public catalog contract is unchanged.
+array. The endpoint returns active Communities only, so `isActive` is intentionally omitted from the wire contract. Each
+Community includes `defaultLocality` (`id`, `countryIso`, `name`, optional `qualifier`, `timeZone`) and
+`coverageLocalityIds`. `CommunityService` loads distinct default Localities in one batch through `LocalityService`, and
+the HTTP mapper exposes only the public Locality fields. The catalog does not use Mongoose population.
+
+`GET /v1/communities` retains its original response for backward compatibility with deployed clients that strictly
+validate V1 fields. New clients use V2; V1 can be removed after those older deployments have been retired. Deploy the
+V2-capable backend before deploying the updated frontend.
+
+The public suggestion flow selects one Community first, automatically skipping the selection screen when only one is
+available. The form starts with its default Locality and that Locality's country, independently of the Community route
+country. The selected Community and default location are present on the initial render without waiting for the full
+Country Locality catalog. Country remains a catalog filter, and any Locality can be selected outside Community coverage.
+
+Within the selected Country, Locality options show the Community default first, then the rest of its coverage
+alphabetically, then all other Localities alphabetically. Searching preserves this priority among matching options.
+Changing Community updates the automatic location but preserves a manually chosen country/Locality or selected Venues.
+Other Gig fields are preserved. Starting another suggestion resets the location to the current Community default.
+Manually changing Country clears Locality and Venues; a sole catalog result is not automatically selected.
 
 ## Community Administration
 
@@ -299,9 +316,10 @@ are not dropped by the data cleanup migration.
 
 ## Geographic Suggestions
 
-Community geography settings are persisted and editable in administration. Applying `defaultLocalityId` in the public
-suggestion form and using `coverageLocalityIds` to suggest additional Communities during moderation are later
-increments. Radius-based matching may be added after Venue has a reliable coordinate source.
+Community geography settings are persisted and editable in administration. The public suggestion form uses
+`defaultLocalityId` for its initial location and `coverageLocalityIds` to prioritize options. Suggesting additional
+Communities during moderation remains a later increment. Radius-based matching may be added after Venue has a reliable
+coordinate source.
 
 Suggestions never mutate assignments on their own. The source Community provides the initial assignment, geography
 supplies additional suggestions, and the admin confirms the final `communityIds`. Manual editorial relevance takes
