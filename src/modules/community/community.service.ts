@@ -79,6 +79,18 @@ export class CommunityService {
     });
   }
 
+  async getByRouteWithGeography(
+    params: FindCommunityByRouteParams,
+  ): Promise<CommunityWithDefaultLocality> {
+    const community = await this.findByRoute(params);
+    if (community === null)
+      throw new NotFoundException('Community does not exist');
+    const defaultLocality = await this.localityService.getLocalityById(
+      community.defaultLocalityId,
+    );
+    return { ...community, defaultLocality };
+  }
+
   async getById(id: string): Promise<Community> {
     const community = await this.findById(id);
     if (community === null) {

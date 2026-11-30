@@ -1,9 +1,14 @@
-import { PATH_METADATA } from '@nestjs/common/constants';
+import { PATH_METADATA, VERSION_METADATA } from '@nestjs/common/constants';
 import { Test } from '@nestjs/testing';
 import type { TestingModule } from '@nestjs/testing';
 import { CommunityService } from './community.service';
 import { CommunityController } from './community.controller';
-import { NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  NotFoundException,
+  ValidationPipe,
+} from '@nestjs/common';
+import { V2CommunityRouteParamsDto } from './types/requests/v2-community-route-request';
 import { COMMUNITY_REPOSITORY } from './repositories/community.repository';
 import { CountryService } from '@modules/location/country/country.service';
 import { LocalityService } from '@modules/location/locality/locality.service';
@@ -34,10 +39,14 @@ describe('CommunityController', () => {
 
   const findActiveMock = vi.fn();
   const findLocalitiesMock = vi.fn();
+  const findByRouteMock = vi.fn();
+  const findLocalityByIdMock = vi.fn();
 
   beforeEach(async () => {
     findActiveMock.mockReset();
     findLocalitiesMock.mockReset().mockResolvedValue([LOCALITY]);
+    findByRouteMock.mockReset().mockResolvedValue(COMMUNITY);
+    findLocalityByIdMock.mockReset().mockResolvedValue(LOCALITY);
 
     const module: TestingModule = await Test.createTestingModule({
       controllers: [CommunityController],
@@ -47,11 +56,17 @@ describe('CommunityController', () => {
         LocalityService,
         {
           provide: COMMUNITY_REPOSITORY,
-          useValue: { findActive: findActiveMock },
+          useValue: {
+            findActive: findActiveMock,
+            findByRoute: findByRouteMock,
+          },
         },
         {
           provide: LOCALITY_REPOSITORY,
-          useValue: { findByIds: findLocalitiesMock },
+          useValue: {
+            findByIds: findLocalitiesMock,
+            findById: findLocalityByIdMock,
+          },
         },
         { provide: TranslationService, useValue: { findRecord: vi.fn() } },
       ],
@@ -64,6 +79,74 @@ describe('CommunityController', () => {
     expect(Reflect.getMetadata(PATH_METADATA, CommunityController)).toBe(
       'communities',
     );
+  });
+
+  it.each([true, false])(
+    'should return route details when the Community active state is %s',
+    async (isActive) => {
+      findByRouteMock.mockResolvedValue({ ...COMMUNITY, isActive });
+      const response = await controller.getCommunityByRouteV2({
+        country: 'ES',
+        communitySlug: 'barcelona',
+      });
+      expect(response).toEqual({
+        id: COMMUNITY.id,
+        countryIso: 'ES',
+        slug: 'barcelona',
+        nameTranslationKey: COMMUNITY.nameTranslationKey,
+        timeZone: COMMUNITY.timeZone,
+        isActive,
+        coverageLocalityIds: COMMUNITY.coverageLocalityIds,
+        defaultLocality: {
+          id: LOCALITY.id,
+          countryIso: 'ES',
+          name: 'Barcelona',
+          qualifier: 'Catalonia',
+          timeZone: LOCALITY.timeZone,
+        },
+      });
+    },
+  );
+
+  it('should return not found when the route does not identify a Community', async () => {
+    findByRouteMock.mockResolvedValue(null);
+    const request = controller.getCommunityByRouteV2({
+      country: 'ES',
+      communitySlug: 'unknown',
+    });
+    await expect(request).rejects.toBeInstanceOf(NotFoundException);
+    await expect(request).rejects.toThrow('Community does not exist');
+    expect(findLocalityByIdMock).not.toHaveBeenCalled();
+  });
+
+  it('should normalize route input before looking up the Community', async () => {
+    const pipe = new ValidationPipe({
+      transform: true,
+      whitelist: true,
+      forbidNonWhitelisted: true,
+    });
+    const params = await pipe.transform(
+      { country: 'es', communitySlug: 'Barcelona' },
+      { type: 'param', metatype: V2CommunityRouteParamsDto },
+    );
+    await controller.getCommunityByRouteV2(params);
+    expect(findByRouteMock).toHaveBeenCalledWith({
+      countryIso: 'ES',
+      communitySlug: 'barcelona',
+    });
+  });
+
+  it.each([
+    { country: 'ESP', communitySlug: 'barcelona' },
+    { country: 'ES', communitySlug: 'bad/slug' },
+  ])('should reject malformed route parameters', async (params) => {
+    const pipe = new ValidationPipe({ transform: true });
+    await expect(
+      pipe.transform(params, {
+        type: 'param',
+        metatype: V2CommunityRouteParamsDto,
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('should expose active Communities through the v2 response contract', async () => {
@@ -92,21 +175,17 @@ describe('CommunityController', () => {
     expect(findActiveMock).toHaveBeenCalledOnce();
   });
 
-  it('should retain the V1 wire contract for existing clients without loading geography', async () => {
-    findActiveMock.mockResolvedValue([COMMUNITY]);
-    await expect(controller.getCommunitiesV1()).resolves.toEqual({
-      nameTranslationNamespace: 'community',
-      communities: [
-        {
-          id: COMMUNITY.id,
-          countryIso: COMMUNITY.countryIso,
-          slug: COMMUNITY.slug,
-          nameTranslationKey: COMMUNITY.nameTranslationKey,
-          timeZone: COMMUNITY.timeZone,
-        },
-      ],
-    });
-    expect(findLocalitiesMock).not.toHaveBeenCalled();
+  it('should use version 2 when exposing the public endpoints', () => {
+    const versions = [
+      controller.getCommunitiesV2,
+      controller.getCommunityByRouteV2,
+    ].map((handler) => Reflect.getMetadata(VERSION_METADATA, handler));
+
+    expect(versions).toEqual(['2', '2']);
+  });
+
+  it('should omit the legacy list handler when exposing the public catalog', () => {
+    expect(controller).not.toHaveProperty('getCommunitiesV1');
   });
 
   it('should load shared defaults in one batch when returning several Communities', async () => {

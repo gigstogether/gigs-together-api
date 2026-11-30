@@ -1,7 +1,11 @@
 import type { V1LocalityListItemResponseBody } from '@modules/location/locality/types/requests/v1-locality-list-response';
-import type { V1CommunityListItemResponseBody } from './v1-community-list-response';
 
-export interface V2CommunityListItemResponseBody extends V1CommunityListItemResponseBody {
+export interface V2CommunityListItemResponseBody {
+  id: string;
+  countryIso: string;
+  slug: string;
+  nameTranslationKey: string;
+  timeZone: string;
   defaultLocality: V1LocalityListItemResponseBody;
   coverageLocalityIds: string[];
 }
@@ -9,4 +13,8 @@ export interface V2CommunityListItemResponseBody extends V1CommunityListItemResp
 export interface V2CommunityListResponseBody {
   nameTranslationNamespace: 'community';
   communities: V2CommunityListItemResponseBody[];
+}
+
+export interface V2CommunityDetailsResponseBody extends V2CommunityListItemResponseBody {
+  isActive: boolean;
 }

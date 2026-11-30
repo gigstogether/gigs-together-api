@@ -173,20 +173,25 @@ Community includes `defaultLocality` (`id`, `countryIso`, `name`, optional `qual
 `coverageLocalityIds`. `CommunityService` loads distinct default Localities in one batch through `LocalityService`, and
 the HTTP mapper exposes only the public Locality fields. The catalog does not use Mongoose population.
 
-`GET /v1/communities` retains its original response for backward compatibility with deployed clients that strictly
-validate V1 fields. New clients use V2; V1 can be removed after those older deployments have been retired. Deploy the
-V2-capable backend before deploying the updated frontend.
+The public Community API exposes V2 only. Deploy backend and frontend together, with both catalog and detail clients
+targeting V2.
 
-The public suggestion flow selects one Community first, automatically skipping the selection screen when only one is
-available. The form starts with its default Locality and that Locality's country, independently of the Community route
-country. The selected Community and default location are present on the initial render without waiting for the full
-Country Locality catalog. Country remains a catalog filter, and any Locality can be selected outside Community coverage.
+The Community-specific suggestion route is `/suggest/:country/:communitySlug`. Its server loader reads
+`GET /v2/communities/:country/:communitySlug`, which returns geography and `isActive`, including for inactive
+Communities. An unknown Community redirects to `/suggest`; an inactive Community displays "This community is not
+accepting suggestions at the moment." with a link to choose another Community.
 
-Within the selected Country, Locality options show the Community default first, then the rest of its coverage
-alphabetically, then all other Localities alphabetically. Searching preserves this priority among matching options.
-Changing Community updates the automatic location but preserves a manually chosen country/Locality or selected Venues.
-Other Gig fields are preserved. Starting another suggestion resets the location to the current Community default.
-Manually changing Country clears Locality and Venues; a sole catalog result is not automatically selected.
+For an active Community, the server loads Countries, translated Community options, the default Locality's Country
+Locality catalog, and that Locality's active Venue catalog before returning the page. The default Locality and its
+country are preselected independently of the Community route country. React Query hydrates both location catalogs from
+the server response with a one-minute freshness window, avoiding duplicate requests on mount or when details are first
+expanded. A failed initial catalog load fails the server render rather than deferring it silently to the client.
+
+Active routes are eligible for static generation and use one-minute ISR; new routes may be generated on demand.
+Community catalog invalidation also invalidates the Community-specific suggestion pages. Selecting a Community updates
+the URL through `history.replaceState` without navigating or clearing the draft. Reloading the page loads the Community
+from the updated URL. Subsequent Country or Locality changes load new catalogs on the client. Country remains a catalog
+filter, and Localities outside Community coverage are allowed.
 
 ## Community Administration
 
@@ -316,10 +321,10 @@ are not dropped by the data cleanup migration.
 
 ## Geographic Suggestions
 
-Community geography settings are persisted and editable in administration. The public suggestion form uses
-`defaultLocalityId` for its initial location and `coverageLocalityIds` to prioritize options. Suggesting additional
-Communities during moderation remains a later increment. Radius-based matching may be added after Venue has a reliable
-coordinate source.
+Community geography settings are persisted and editable in administration. Community-specific suggestion pages use
+`defaultLocalityId` for their initial location. Prioritizing Localities by `coverageLocalityIds` in the generic public
+form and suggesting additional Communities during moderation remain later increments. Radius-based matching may be added
+after Venue has a reliable coordinate source.
 
 Suggestions never mutate assignments on their own. The source Community provides the initial assignment, geography
 supplies additional suggestions, and the admin confirms the final `communityIds`. Manual editorial relevance takes
