@@ -8,7 +8,7 @@ import {
   NotFoundException,
   ValidationPipe,
 } from '@nestjs/common';
-import { V2CommunityRouteParamsDto } from './types/requests/v2-community-route-request';
+import { V1CommunityRouteParamsDto } from './types/requests/v1-community-route-request';
 import { COMMUNITY_REPOSITORY } from './repositories/community.repository';
 import { CountryService } from '@modules/location/country/country.service';
 import { LocalityService } from '@modules/location/locality/locality.service';
@@ -85,7 +85,7 @@ describe('CommunityController', () => {
     'should return route details when the Community active state is %s',
     async (isActive) => {
       findByRouteMock.mockResolvedValue({ ...COMMUNITY, isActive });
-      const response = await controller.getCommunityByRouteV2({
+      const response = await controller.getCommunityByRouteV1({
         country: 'ES',
         communitySlug: 'barcelona',
       });
@@ -110,7 +110,7 @@ describe('CommunityController', () => {
 
   it('should return not found when the route does not identify a Community', async () => {
     findByRouteMock.mockResolvedValue(null);
-    const request = controller.getCommunityByRouteV2({
+    const request = controller.getCommunityByRouteV1({
       country: 'ES',
       communitySlug: 'unknown',
     });
@@ -127,9 +127,9 @@ describe('CommunityController', () => {
     });
     const params = await pipe.transform(
       { country: 'es', communitySlug: 'Barcelona' },
-      { type: 'param', metatype: V2CommunityRouteParamsDto },
+      { type: 'param', metatype: V1CommunityRouteParamsDto },
     );
-    await controller.getCommunityByRouteV2(params);
+    await controller.getCommunityByRouteV1(params);
     expect(findByRouteMock).toHaveBeenCalledWith({
       countryIso: 'ES',
       communitySlug: 'barcelona',
@@ -144,7 +144,7 @@ describe('CommunityController', () => {
     await expect(
       pipe.transform(params, {
         type: 'param',
-        metatype: V2CommunityRouteParamsDto,
+        metatype: V1CommunityRouteParamsDto,
       }),
     ).rejects.toBeInstanceOf(BadRequestException);
   });
@@ -175,13 +175,13 @@ describe('CommunityController', () => {
     expect(findActiveMock).toHaveBeenCalledOnce();
   });
 
-  it('should use version 2 when exposing the public endpoints', () => {
+  it('should use version 1 for route lookup while keeping the catalog on version 2', () => {
     const versions = [
       controller.getCommunitiesV2,
-      controller.getCommunityByRouteV2,
+      controller.getCommunityByRouteV1,
     ].map((handler) => Reflect.getMetadata(VERSION_METADATA, handler));
 
-    expect(versions).toEqual(['2', '2']);
+    expect(versions).toEqual(['2', '1']);
   });
 
   it('should omit the legacy list handler when exposing the public catalog', () => {

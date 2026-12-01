@@ -3,16 +3,22 @@ import type { CommunityWithDefaultLocality } from './community.service';
 import type {
   V2CommunityListItemResponseBody,
   V2CommunityListResponseBody,
-  V2CommunityDetailsResponseBody,
 } from './types/requests/v2-community-list-response';
+import type { V1CommunityDetailsResponseBody } from './types/requests/v1-community-details-response';
 
 const COMMUNITY_NAME_TRANSLATION_NAMESPACE = 'community';
 
-export function mapV2CommunityDetailsResponse(
+export function mapV1CommunityDetailsResponse(
   community: CommunityWithDefaultLocality,
-): V2CommunityDetailsResponseBody {
+): V1CommunityDetailsResponseBody {
   return {
-    ...mapV2CommunityListItemResponse(community),
+    id: community.id,
+    countryIso: community.countryIso,
+    slug: community.slug,
+    nameTranslationKey: community.nameTranslationKey,
+    timeZone: community.timeZone,
+    defaultLocality: mapV1LocalityListItemResponse(community.defaultLocality),
+    coverageLocalityIds: community.coverageLocalityIds,
     isActive: community.isActive,
   };
 }

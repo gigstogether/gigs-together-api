@@ -2,13 +2,11 @@ import { Controller, Get, Param, Version } from '@nestjs/common';
 import { CommunityService } from './community.service';
 import {
   mapV2CommunityListResponse,
-  mapV2CommunityDetailsResponse,
+  mapV1CommunityDetailsResponse,
 } from './community.mapper';
-import type {
-  V2CommunityListResponseBody,
-  V2CommunityDetailsResponseBody,
-} from './types/requests/v2-community-list-response';
-import { V2CommunityRouteParamsDto } from './types/requests/v2-community-route-request';
+import type { V2CommunityListResponseBody } from './types/requests/v2-community-list-response';
+import type { V1CommunityDetailsResponseBody } from './types/requests/v1-community-details-response';
+import { V1CommunityRouteParamsDto } from './types/requests/v1-community-route-request';
 
 @Controller('communities')
 export class CommunityController {
@@ -21,15 +19,15 @@ export class CommunityController {
     return mapV2CommunityListResponse(communities);
   }
 
-  @Version('2')
+  @Version('1')
   @Get(':country/:communitySlug')
-  async getCommunityByRouteV2(
-    @Param() params: V2CommunityRouteParamsDto,
-  ): Promise<V2CommunityDetailsResponseBody> {
+  async getCommunityByRouteV1(
+    @Param() params: V1CommunityRouteParamsDto,
+  ): Promise<V1CommunityDetailsResponseBody> {
     const community = await this.communityService.getByRouteWithGeography({
       countryIso: params.country,
       communitySlug: params.communitySlug,
     });
-    return mapV2CommunityDetailsResponse(community);
+    return mapV1CommunityDetailsResponse(community);
   }
 }

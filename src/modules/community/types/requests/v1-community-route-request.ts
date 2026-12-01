@@ -2,7 +2,7 @@ import { Transform } from 'class-transformer';
 import { Matches, MaxLength } from 'class-validator';
 import { COMMUNITY_SLUG_MAX_LENGTH } from '../../community.validators';
 
-export class V2CommunityRouteParamsDto {
+export class V1CommunityRouteParamsDto {
   @Transform(({ value }) =>
     typeof value === 'string' ? value.trim().toUpperCase() : value,
   )

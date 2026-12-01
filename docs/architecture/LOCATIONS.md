@@ -174,12 +174,11 @@ Community includes `defaultLocality` (`id`, `countryIso`, `name`, optional `qual
 `coverageLocalityIds`. `CommunityService` loads distinct default Localities in one batch through `LocalityService`, and
 the HTTP mapper exposes only the public Locality fields. The catalog does not use Mongoose population.
 
-The public Community API exposes V2 only, and the frontend catalog client uses V2. The backend also provides
-`GET /v2/communities/:country/:communitySlug`, which returns geography and `isActive`, including for inactive
-Communities, and returns `404` when the Community does not exist. This detail endpoint was introduced directly in V2
-alongside the geographic catalog contract; it does not replace an earlier detail endpoint. No frontend code currently
-calls it: the frontend's `getCommunityByRoute` helper searches the active catalog instead. Community-specific
-`/suggest/:country/:communitySlug` pages are not implemented.
+The catalog endpoint exposes V2 only, and the frontend catalog client uses V2. The separate detail endpoint is
+`GET /v1/communities/:country/:communitySlug`; it returns geography and `isActive`, including for inactive Communities,
+and returns `404` when the Community does not exist. No frontend code currently calls it: the frontend's
+`getCommunityByRoute` helper searches the active catalog instead. Community-specific `/suggest/:country/:communitySlug`
+pages are not implemented.
 
 ### Public Suggestion Form
 

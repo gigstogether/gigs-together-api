@@ -14,7 +14,3 @@ export interface V2CommunityListResponseBody {
   nameTranslationNamespace: 'community';
   communities: V2CommunityListItemResponseBody[];
 }
-
-export interface V2CommunityDetailsResponseBody extends V2CommunityListItemResponseBody {
-  isActive: boolean;
-}
