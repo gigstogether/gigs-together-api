@@ -1,12 +1,9 @@
 import { Controller, Get, Query, Version } from '@nestjs/common';
 import { mapV1LocalityListItemResponse } from '../locality/locality.mapper';
-import type { Venue } from './types/venue.types';
+import { mapV1VenueListItemResponse } from './venue.mapper';
 import { VenueService } from './venue.service';
 import { V1VenuesGetQueryDto } from './types/requests/v1-venue-list-request';
-import type {
-  V1VenueListItemResponseBody,
-  V1VenueListResponseBody,
-} from './types/requests/v1-venue-list-response';
+import type { V1VenueListResponseBody } from './types/requests/v1-venue-list-response';
 
 @Controller('venues')
 export class VenueController {
@@ -26,11 +23,4 @@ export class VenueController {
       venues: catalog.venues.map(mapV1VenueListItemResponse),
     };
   }
-}
-
-function mapV1VenueListItemResponse(venue: Venue): V1VenueListItemResponseBody {
-  return {
-    id: venue.id,
-    name: venue.name,
-  };
 }
