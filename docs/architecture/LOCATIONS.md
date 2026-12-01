@@ -88,7 +88,7 @@ cover alternative-language spellings without introducing a translation dependenc
 
 The tuple `countryIso + name + qualifier` is unique using case-insensitive collation. Admin catalog reads may filter by
 `countryIso` and search canonical names, qualifiers, and aliases. The `countryIso` relationship is immutable in the
-current update contract. Localities referenced by Venues cannot be deleted.
+current update contract.
 
 Locality deletion is currently disabled with `501 Not Implemented` while Venue and Community reference handling and
 atomic coverage cleanup are being designed.
@@ -143,8 +143,9 @@ The pair `countryIso + slug` is unique. The opaque `id`, rather than the slug, i
 route slug can change without rewriting all relationships.
 
 Geography references are stored as MongoDB ObjectIds and mapped to string IDs at the repository boundary. Creation and
-updates verify every covered Locality through `LocalityService`. Coverage may span countries; `countryIso` identifies
-the audience route and does not restrict physical event locations. Community time zone remains an independent setting.
+updates verify every covered Locality through `LocalityService`. Multiple Communities may share the same default
+Locality, and their coverage may overlap. Coverage may span countries; `countryIso` identifies the audience route and
+does not restrict physical event locations. Community time zone remains an independent setting.
 
 The model has no default Community or custom sort position. The existing Barcelona entry route remains an explicit
 application decision until the product introduces a Community chooser or another root-route policy.
@@ -173,25 +174,45 @@ Community includes `defaultLocality` (`id`, `countryIso`, `name`, optional `qual
 `coverageLocalityIds`. `CommunityService` loads distinct default Localities in one batch through `LocalityService`, and
 the HTTP mapper exposes only the public Locality fields. The catalog does not use Mongoose population.
 
-The public Community API exposes V2 only. Deploy backend and frontend together, with both catalog and detail clients
-targeting V2.
-
-The Community-specific suggestion route is `/suggest/:country/:communitySlug`. Its server loader reads
+The public Community API exposes V2 only, and the frontend catalog client uses V2. The backend also provides
 `GET /v2/communities/:country/:communitySlug`, which returns geography and `isActive`, including for inactive
-Communities. An unknown Community redirects to `/suggest`; an inactive Community displays "This community is not
-accepting suggestions at the moment." with a link to choose another Community.
+Communities, and returns `404` when the Community does not exist. This detail endpoint was introduced directly in V2
+alongside the geographic catalog contract; it does not replace an earlier detail endpoint. No frontend code currently
+calls it: the frontend's `getCommunityByRoute` helper searches the active catalog instead. Community-specific
+`/suggest/:country/:communitySlug` pages are not implemented.
 
-For an active Community, the server loads Countries, translated Community options, the default Locality's Country
-Locality catalog, and that Locality's active Venue catalog before returning the page. The default Locality and its
-country are preselected independently of the Community route country. React Query hydrates both location catalogs from
-the server response with a one-minute freshness window, avoiding duplicate requests on mount or when details are first
-expanded. A failed initial catalog load fails the server render rather than deferring it silently to the client.
+### Public Suggestion Form
 
-Active routes are eligible for static generation and use one-minute ISR; new routes may be generated on demand.
-Community catalog invalidation also invalidates the Community-specific suggestion pages. Selecting a Community updates
-the URL through `history.replaceState` without navigating or clearing the draft. Reloading the page loads the Community
-from the updated URL. Subsequent Country or Locality changes load new catalogs on the client. Country remains a catalog
-filter, and Localities outside Community coverage are allowed.
+The current entry point is `/suggest`. The server loads Countries, translated Community options, and form text. The
+Locality catalog loads on the client for the selected Country. The Venue catalog loads for the selected Locality only
+when additional details are expanded.
+
+The user chooses one Community, or the form selects it automatically when only one active Community is available. Its
+default Locality and that Locality's Country initialize the form and any new suggestion after a successful submission.
+The Country comes from the default Locality, independently of the Community's route country. On a Community change,
+automatic defaults follow the selected Community only while Country, Locality, and Venue values remain unchanged. React
+Hook Form `dirtyFields` tracks value changes rather than clicks or focus; editing other fields does not block automatic
+location defaults. Automatic updates also replace the comparison baseline. Returning location values to that last
+automatic baseline allows the next Community change to update them again.
+
+Localities covered by the selected Community appear before all other Localities, with each group sorted alphabetically.
+Search preserves this priority, and the default Locality has no separate sorting priority. Country remains a catalog
+filter, and Localities outside Community coverage are allowed. Community selection currently does not change the URL.
+
+### Administrative Gig Forms
+
+Administrative candidate and Gig forms allow multiple Community assignments. Their Locality options prioritize the
+combined coverage of all selected Communities, using the same alphabetical ordering within each group as the public
+form. Coverage is a display priority, not a restriction on event locations.
+
+When creating a candidate, the only available Community is selected automatically. Otherwise, the administrator chooses
+Communities explicitly. The first selected Community supplies the default Locality and its Country; adding another
+Community only expands coverage priority. Changing the first Community follows the same location-value and baseline
+rules as the [public form](#public-suggestion-form).
+
+When editing a candidate or Gig, the form restores saved values only. An empty candidate location remains empty, and
+changing Community assignments never substitutes a default or clears Country, Locality, or Venue values. Only the
+coverage ordering changes; location fields remain individually editable.
 
 ## Community Administration
 
@@ -204,7 +225,7 @@ The authenticated admin API exposes:
 - `GET /v1/admin/communities` — all Communities, including inactive entries
 - `GET /v1/admin/communities/:id` — one Community
 - `POST /v1/admin/communities` — create a Community (`201`)
-- `PATCH /v1/admin/communities/:id` — change country, slug, name translation key, time zone, or active state
+- `PATCH /v1/admin/communities/:id` — change country, slug, name translation key, time zone, active state, or geography
 
 Create requests require `defaultLocalityId` and `coverageLocalityIds`; patch requests may update either field while
 preserving the combined geography constraints. Both are returned in admin responses. The existing create/edit dialog
@@ -240,8 +261,8 @@ GigCandidate.gigDraft.communityIds[]
 Assignments are non-empty, contain no duplicates, and reference existing Communities. New assignments may target only
 active Communities. Changing the physical Venues does not silently rewrite Community assignments.
 
-Assignments are explicit snapshots. An admin action such as "select all Communities in Spain" loads the currently active
-Spanish Communities and stores their concrete IDs. A Community created later is not retroactively added to older Gigs.
+Assignments are explicit snapshots of concrete Community IDs, not live country- or coverage-based rules. A Community
+created later is not retroactively added to older Gigs.
 
 Feed cache revalidation maps every assigned Community ID to its `countryIso + slug` route and invalidates all
 corresponding feed paths. It also loads inactive assigned Communities so an old feed path can be cleared after a
@@ -278,15 +299,15 @@ Gig response → Locality { id, countryIso, name, qualifier? }
 ```
 
 Historical Gigs may continue to display inactive Venues. New assignments still require active Venues. Calendar links and
-approval-side Calendar creation use the assigned Locality time zone, all assigned Venue names, and an English country
-name obtained from `countryIso` through `Intl.DisplayNames`. If the runtime has no English display name for a supported
-code, Calendar text falls back to the ISO code and the backend logs a warning. The Calendar locale is explicitly set to
-English at the call site and may later be replaced with a dynamically selected locale without changing country-name
-resolution.
+approval-side Calendar creation use the assigned Locality time zone, all assigned Venue names, and a country name
+obtained from `countryIso` through `Intl.DisplayNames`. Both call sites use `DEFAULT_LOCALE_ISO` from the Locale module,
+currently `en`. If the runtime has no display name for the selected locale, Calendar text falls back to the ISO code and
+the backend logs a warning.
 
 `GigCandidate.gigDraft.communityIds` remains required for every source. Other draft fields remain optional so messenger
-suggestions may be incomplete. A web form submission selects one existing Locality and may optionally select one active
-Venue from that Locality. The Country field is only a Locality catalog filter and is not persisted on the candidate.
+suggestions may be incomplete. A web form submission selects one existing Locality and may optionally select one or more
+distinct active Venues from that Locality. The Country field is only a Locality catalog filter and is not persisted on
+the candidate.
 
 When the web form does not select a Venue, the candidate stores the selected Locality temporarily at
 `GigCandidate.localityId`. When it selects a Venue, the candidate stores `gigDraft.venueIds` and omits the root
@@ -321,14 +342,13 @@ are not dropped by the data cleanup migration.
 
 ## Geographic Suggestions
 
-Community geography settings are persisted and editable in administration. Community-specific suggestion pages use
-`defaultLocalityId` for their initial location. Prioritizing Localities by `coverageLocalityIds` in the generic public
-form and suggesting additional Communities during moderation remain later increments. Radius-based matching may be added
-after Venue has a reliable coordinate source.
+Community geography settings are persisted and editable in administration. The public form applies defaults and coverage
+ordering as described in [Public Suggestion Form](#public-suggestion-form); administrative behavior is described in
+[Administrative Gig Forms](#administrative-gig-forms). Additional Community recommendations during moderation and
+radius-based matching are not implemented.
 
-Suggestions never mutate assignments on their own. The source Community provides the initial assignment, geography
-supplies additional suggestions, and the admin confirms the final `communityIds`. Manual editorial relevance takes
-precedence over physical distance.
+Coverage affects location defaults and option ordering; it does not infer or rewrite stored Community assignments.
+Assignments remain explicit, with manual editorial relevance taking precedence over physical distance.
 
 ## Related Module Responsibilities
 
