@@ -308,6 +308,12 @@ request DTO -> pure request mapper -> application service -> pure response mappe
   Data enrichment and cross-module orchestration belong in an application/query service before response mapping.
 - Prefer colocated mapper functions in an established feature mapper file. Do not introduce an injectable mapper service
   for pure transformations.
+- Define all controller request and response mappers as pure functions in the owning feature's `<feature>.mapper.ts`
+  file. Controllers import and call these functions; do not define mapper functions or mapper methods in
+  `*.controller.ts` files. Small inline request/response object assembly and collection wrappers may stay in controller
+  methods, including `return { communities: communities.map(mapV1AdminCommunityResponse) }` with an imported mapper.
+  Reuse an existing feature mapper file or create one even for a single controller or call site. This
+  controller-specific rule takes precedence over the general single-call-site file placement rule.
 - Do not add an HTTP facade merely to hide mapper calls. Add a facade or dedicated endpoint handler only when it owns
   meaningful reusable orchestration beyond request mapping, one application-service call, and response mapping.
 - Apply this structure to new controllers and when refactoring existing endpoints; do not perform unrelated wholesale

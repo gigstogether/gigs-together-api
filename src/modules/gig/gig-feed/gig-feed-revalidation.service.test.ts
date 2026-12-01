@@ -17,6 +17,8 @@ const BARCELONA_COMMUNITY: Community = {
   countryIso: 'ES',
   slug: 'barcelona',
   nameTranslationKey: 'barcelona.name',
+  defaultLocalityId: '507f1f77bcf86cd799439044',
+  coverageLocalityIds: ['507f1f77bcf86cd799439044'],
   timeZone: 'Europe/Madrid',
   isActive: true,
 };
@@ -25,6 +27,8 @@ const GIRONA_COMMUNITY: Community = {
   countryIso: 'ES',
   slug: 'girona',
   nameTranslationKey: 'girona.name',
+  defaultLocalityId: '507f1f77bcf86cd799439044',
+  coverageLocalityIds: ['507f1f77bcf86cd799439044'],
   timeZone: 'Europe/Madrid',
   isActive: false,
 };
@@ -87,6 +91,28 @@ describe('GigFeedRevalidationService', () => {
         }),
       ).toThrow('Missing countryIso/communitySlug for Gig feed path');
     });
+  });
+
+  it('should refresh the catalog and both old and new paths when Community routes change', async () => {
+    service = await createService({
+      APP_BASE_URL: 'https://gigs.example',
+      FEED_REVALIDATE_SECRET: 'secret',
+    });
+    fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+    await service.revalidateCommunityCatalog([
+      BARCELONA_COMMUNITY,
+      { ...BARCELONA_COMMUNITY, slug: 'new-barcelona' },
+    ]);
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://gigs.example/api/revalidate/feed',
+      expect.objectContaining({
+        body: JSON.stringify({
+          paths: ['/feed/es/barcelona', '/feed/es/new-barcelona'],
+          isCommunityCatalogChanged: true,
+        }),
+      }),
+    );
+    expect(findCommunitiesByIdsMock).not.toHaveBeenCalled();
   });
 
   describe('revalidateGigFeeds', () => {

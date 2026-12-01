@@ -19,7 +19,7 @@ import { AdminGuard } from '@modules/auth/guards/admin.guard';
 import { AuthenticatedUserGuard } from '@modules/auth/guards/authenticated-user.guard';
 import { TranslationRevalidateService } from '@modules/translation/translation-revalidate.service';
 import { TranslationService } from '@modules/translation/translation.service';
-import type { UpsertTranslationRecordInput } from '@modules/translation/translation.service';
+import { mapV1AdminTranslationPutRequest } from './admin-translation.mapper';
 import type { StoredTranslationRecord } from '@modules/translation/types/translation-record.types';
 import type { V1AdminTranslationNamespacesListResponseBody } from './types/requests/v1-admin-translation-namespaces-list-response';
 import {
@@ -33,27 +33,8 @@ import {
 import { V1AdminTranslationsGetQueryDto } from './types/requests/v1-admin-translations-get-query';
 import type { V1AdminTranslationsListResponseBody } from './types/requests/v1-admin-translations-list-response';
 
-interface MapV1AdminTranslationPutRequestParams {
-  path: V1AdminTranslationPutParamsDto;
-  body: V1AdminTranslationPutBodyDto;
-}
-
 interface TranslationPutHttpResponse {
   status(statusCode: HttpStatus): void;
-}
-
-function mapV1AdminTranslationPutRequest(
-  params: MapV1AdminTranslationPutRequestParams,
-): UpsertTranslationRecordInput {
-  return {
-    namespace: params.path.namespace,
-    locale: params.path.locale,
-    key: params.path.key,
-    value: params.body.value,
-    format: params.body.format,
-    kind: params.body.kind,
-    isActive: params.body.isActive,
-  };
 }
 
 @Controller('admin/translations')
