@@ -11,6 +11,8 @@ export interface CommunityLeanDocument {
   nameTranslationKey: unknown;
   timeZone: unknown;
   isActive: unknown;
+  defaultLocalityId: unknown;
+  coverageLocalityIds: unknown;
 }
 
 export class CommunityRepositoryMapper {
@@ -40,6 +42,32 @@ export class CommunityRepositoryMapper {
       throw new Error('Community isActive must be a boolean');
     }
 
+    if (!(doc.defaultLocalityId instanceof Types.ObjectId)) {
+      throw new Error('Community defaultLocalityId must be an ObjectId');
+    }
+    if (
+      !Array.isArray(doc.coverageLocalityIds) ||
+      !doc.coverageLocalityIds.every(
+        (id): id is Types.ObjectId => id instanceof Types.ObjectId,
+      )
+    ) {
+      throw new Error(
+        'Community coverageLocalityIds must be an array of ObjectIds',
+      );
+    }
+    const defaultLocalityId = doc.defaultLocalityId.toHexString();
+    const coverageLocalityIds = doc.coverageLocalityIds.map((id) =>
+      id.toHexString(),
+    );
+    if (
+      new Set(coverageLocalityIds).size !== coverageLocalityIds.length ||
+      !coverageLocalityIds.includes(defaultLocalityId)
+    ) {
+      throw new Error(
+        'Community coverage must contain unique Localities and include its default',
+      );
+    }
+
     return {
       id: doc._id.toHexString(),
       countryIso: doc.countryIso,
@@ -47,6 +75,8 @@ export class CommunityRepositoryMapper {
       nameTranslationKey: doc.nameTranslationKey,
       timeZone: doc.timeZone,
       isActive: doc.isActive,
+      defaultLocalityId,
+      coverageLocalityIds,
     };
   }
 

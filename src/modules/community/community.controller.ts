@@ -1,43 +1,33 @@
-import { Controller, Get, Version } from '@nestjs/common';
+import { Controller, Get, Param, Version } from '@nestjs/common';
 import { CommunityService } from './community.service';
-import type { Community } from './types/community.types';
-import type {
-  V1CommunityListItemResponseBody,
-  V1CommunityListResponseBody,
-} from './types/requests/v1-community-list-response';
-
-const COMMUNITY_NAME_TRANSLATION_NAMESPACE = 'community';
+import {
+  mapV2CommunityListResponse,
+  mapV1CommunityDetailsResponse,
+} from './community.mapper';
+import type { V2CommunityListResponseBody } from './types/requests/v2-community-list-response';
+import type { V1CommunityDetailsResponseBody } from './types/requests/v1-community-details-response';
+import { V1CommunityRouteParamsDto } from './types/requests/v1-community-route-request';
 
 @Controller('communities')
 export class CommunityController {
   constructor(private readonly communityService: CommunityService) {}
 
-  @Version('1')
+  @Version('2')
   @Get()
-  async getCommunitiesV1(): Promise<V1CommunityListResponseBody> {
-    const communities = await this.communityService.findActive();
-
-    return mapV1CommunityListResponse(communities);
+  async getCommunitiesV2(): Promise<V2CommunityListResponseBody> {
+    const communities = await this.communityService.findActiveWithGeography();
+    return mapV2CommunityListResponse(communities);
   }
-}
 
-function mapV1CommunityListResponse(
-  communities: readonly Community[],
-): V1CommunityListResponseBody {
-  return {
-    nameTranslationNamespace: COMMUNITY_NAME_TRANSLATION_NAMESPACE,
-    communities: communities.map(mapV1CommunityListItemResponse),
-  };
-}
-
-function mapV1CommunityListItemResponse(
-  community: Community,
-): V1CommunityListItemResponseBody {
-  return {
-    id: community.id,
-    countryIso: community.countryIso,
-    slug: community.slug,
-    nameTranslationKey: community.nameTranslationKey,
-    timeZone: community.timeZone,
-  };
+  @Version('1')
+  @Get(':country/:communitySlug')
+  async getCommunityByRouteV1(
+    @Param() params: V1CommunityRouteParamsDto,
+  ): Promise<V1CommunityDetailsResponseBody> {
+    const community = await this.communityService.getByRouteWithGeography({
+      countryIso: params.country,
+      communitySlug: params.communitySlug,
+    });
+    return mapV1CommunityDetailsResponse(community);
+  }
 }
