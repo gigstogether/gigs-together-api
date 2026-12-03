@@ -542,11 +542,21 @@ Example valid commits:
 
 ## CI and branch automation
 
-The repository currently includes one GitHub Actions workflow:
+The [CI workflow](./.github/workflows/ci.yml) runs on pull requests and pushes to `main` or `stg`. It can also be
+started manually from the repository's Actions tab. It uses the Node.js version from `engines.node` and the npm version
+from `packageManager` in `package.json`, then runs `npm ci`, lint without automatic fixes, TypeScript checks, all Vitest
+tests (including HTTP tests), and the production build. These checks do not require application secrets or a running
+MongoDB.
 
-- on push to `main`, GitHub Actions automatically merges `main` into `stg`
+After pushing a branch and opening a pull request, check **CI → Backend checks** in the PR's Checks tab. Each command
+appears as a separate step, and a failed step fails the check. Actions are pinned to commit SHAs, and the workflow has
+read-only repository permissions.
 
-There is no general CI workflow for linting, tests, or builds in this repository at the moment.
+Railway continue to handle deployments. Requiring successful CI before merging or deploying must be configured
+separately in repository and hosting settings.
+
+The [branch synchronization workflow](./.github/workflows/merge-main-to-stg.yml) automatically merges `main` into `stg`
+on push to `main`. It currently runs independently of CI.
 
 ## Known caveats
 
