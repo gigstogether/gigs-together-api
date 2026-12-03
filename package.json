@@ -51,7 +51,7 @@
     "dotenv": "^17.2.3",
     "jose": "^6.2.8",
     "mongoose": "^9.4.1",
-    "multer": "^2.0.2",
+    "multer": "^2.5.0",
     "openai": "^6.42.0",
     "reflect-metadata": "^0.2.0",
     "rxjs": "^7.8.1"
@@ -92,10 +92,5 @@
     "typescript": "^5.9.3",
     "unplugin-swc": "^1.5.9",
     "vitest": "^4.1.8"
-  },
-  "overrides": {
-    "@nestjs/platform-express": {
-      "multer": "2.2.0"
-    }
   }
 }
