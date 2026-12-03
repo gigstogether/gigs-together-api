@@ -5,6 +5,8 @@ const prettierConfig = require('eslint-config-prettier');
 const importPlugin = require('eslint-plugin-import');
 const vitest = require('eslint-plugin-vitest');
 
+const testTitlePattern = '^should \\S';
+
 module.exports = [
   {
     files: ['**/*.ts'],
@@ -80,6 +82,16 @@ module.exports = [
     },
     rules: {
       ...vitest.configs.recommended.rules,
+      'vitest/consistent-test-it': [
+        'error',
+        { fn: 'it', withinDescribe: 'it' },
+      ],
+      'vitest/valid-title': [
+        'error',
+        { mustMatch: { it: testTitlePattern, test: testTitlePattern } },
+      ],
+      'vitest/no-identical-title': 'error',
+      'vitest/no-focused-tests': 'error',
     },
   },
   {

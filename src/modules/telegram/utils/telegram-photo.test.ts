@@ -2,15 +2,15 @@ import type { TGPhotoSize } from '../telegram-bot-client/types/message.types';
 import { getBiggestTgPhotoFileId } from './telegram-photo';
 
 describe('getBiggestTgPhotoFileId', () => {
-  it('returns undefined for undefined input', () => {
+  it('should return undefined when the photo input is undefined', () => {
     expect(getBiggestTgPhotoFileId(undefined)).toBeUndefined();
   });
 
-  it('returns undefined for empty array', () => {
+  it('should return undefined when the photo array is empty', () => {
     expect(getBiggestTgPhotoFileId([])).toBeUndefined();
   });
 
-  it('picks the biggest photo by file_size (example)', () => {
+  it('should select the largest photo when file_size values are available', () => {
     const photos: TGPhotoSize[] = [
       {
         file_id:
@@ -33,7 +33,7 @@ describe('getBiggestTgPhotoFileId', () => {
     expect(getBiggestTgPhotoFileId(photos)).toBe(photos[1].file_id);
   });
 
-  it('falls back to width*height when file_size is missing', () => {
+  it('should select by pixel area when file_size is missing', () => {
     const photos: TGPhotoSize[] = [
       {
         file_id: 'small',
@@ -52,7 +52,7 @@ describe('getBiggestTgPhotoFileId', () => {
     expect(getBiggestTgPhotoFileId(photos)).toBe('big');
   });
 
-  it('prefers any photo with file_size over photos without file_size', () => {
+  it('should prefer a photo with file_size when other photos omit file_size', () => {
     const photos: TGPhotoSize[] = [
       {
         file_id: 'no-size-but-huge-area',

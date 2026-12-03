@@ -143,6 +143,8 @@ Apply these rules to the whole repository unless a more specific instruction exi
 - `describe` naming format: prefer exact symbol/module names (`fetchApiJson`, `useCalendarAvailableDates`,
   `parseCountries`), not full sentence descriptions.
 - Write test titles in clear behavior form: `should <expected behavior> when <condition>`.
+- Use `it` consistently for test cases. ESLint enforces the `should ` prefix and rejects focused tests such as
+  `it.only`.
 - Use Arrange-Act-Assert structure in each test; keep one primary behavior assertion per test.
 - Do not add explicit AAA comments like `// Arrange`, `// Act`, `// Assert`; keep AAA structure through code layout
   only.

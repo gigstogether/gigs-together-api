@@ -36,7 +36,7 @@ describe('AccessJwtAuthGuard', () => {
     );
   });
 
-  it('returns true and does not verify when cookie is absent', async () => {
+  it('should return true without verifying a token when the cookie is absent', async () => {
     const req = asRequestWithCookies({ cookies: {} });
     const ok = await guard.canActivate(httpContext(req));
     expect(ok).toBe(true);
@@ -44,14 +44,14 @@ describe('AccessJwtAuthGuard', () => {
     expect(req.user).toBeUndefined();
   });
 
-  it('returns true and does not verify when cookie is whitespace only', async () => {
+  it('should return true without verifying a token when the cookie contains only whitespace', async () => {
     const req = asRequestWithCookies({ cookies: { gt_access: '   ' } });
     const ok = await guard.canActivate(httpContext(req));
     expect(ok).toBe(true);
     expect(authorizationService.verifyAccessToken).not.toHaveBeenCalled();
   });
 
-  it('verifies and sets req.user when cookie is present', async () => {
+  it('should verify the token and set req.user when the cookie is present', async () => {
     authorizationService.verifyAccessToken.mockResolvedValue({
       identity: {
         kind: 'telegram',
