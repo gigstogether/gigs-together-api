@@ -10,14 +10,14 @@ function ctxWithUser(user: User | undefined): ExecutionContext {
 }
 
 describe('AuthenticatedUserGuard', () => {
-  it('throws UnauthorizedException when req.user is missing', () => {
+  it('should throw UnauthorizedException when req.user is missing', () => {
     const guard = new AuthenticatedUserGuard();
     expect(() => guard.canActivate(ctxWithUser(undefined))).toThrow(
       UnauthorizedException,
     );
   });
 
-  it('returns true when req.user is set', () => {
+  it('should return true when req.user is set', () => {
     const guard = new AuthenticatedUserGuard();
     const user: User = {
       userId: '66a000000000000000000000001',

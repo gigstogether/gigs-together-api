@@ -5,6 +5,8 @@ const prettierConfig = require('eslint-config-prettier');
 const importPlugin = require('eslint-plugin-import');
 const vitest = require('eslint-plugin-vitest');
 
+const testTitlePattern = '^should \\S';
+
 module.exports = [
   {
     files: ['**/*.ts'],
@@ -23,6 +25,7 @@ module.exports = [
       '@typescript-eslint': tseslint,
       prettier: prettier,
       import: importPlugin,
+      vitest,
     },
     rules: {
       ...prettierConfig.rules,
@@ -50,10 +53,18 @@ module.exports = [
       // consistent-type-imports does not flag inline `import { value, type T }` (TS 4.5+); this rule does.
       'import/consistent-type-specifier-style': ['error', 'prefer-top-level'],
       'prettier/prettier': 'error',
+      // Check all TypeScript filenames so forbidden names cannot bypass the test-only rules.
+      'vitest/consistent-test-filename': [
+        'error',
+        {
+          allTestPattern: '\\.(?:test|spec|e2e-spec)\\.',
+          pattern: '^(?!.*\\.(?:spec|e2e-spec)\\.).*\\.test\\.ts$',
+        },
+      ],
     },
   },
   {
-    files: ['src/**/*.spec.ts', 'test/**/*.e2e-spec.ts'],
+    files: ['**/*.test.ts'],
     languageOptions: {
       parser: tsparser,
       parserOptions: {
@@ -71,6 +82,16 @@ module.exports = [
     },
     rules: {
       ...vitest.configs.recommended.rules,
+      'vitest/consistent-test-it': [
+        'error',
+        { fn: 'it', withinDescribe: 'it' },
+      ],
+      'vitest/valid-title': [
+        'error',
+        { mustMatch: { it: testTitlePattern, test: testTitlePattern } },
+      ],
+      'vitest/no-identical-title': 'error',
+      'vitest/no-focused-tests': 'error',
     },
   },
   {

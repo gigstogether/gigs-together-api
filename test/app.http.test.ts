@@ -6,7 +6,7 @@ import { AppController } from '../src/app.controller';
 import { AppService } from '../src/app.service';
 import type { AppHealthResponse } from '../src/app.types';
 
-describe('AppController (e2e)', () => {
+describe('AppController', () => {
   let app: INestApplication;
   const healthResponse: AppHealthResponse = {
     ok: true,
@@ -40,13 +40,13 @@ describe('AppController (e2e)', () => {
     await app?.close();
   });
 
-  it('/ (GET)', async () => {
+  it('should return API metadata when GET / is requested', async () => {
     const res = await request(app.getHttpServer()).get('/');
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ ok: true, service: 'gigs-together-api' });
   });
 
-  it('/health (GET)', async () => {
+  it('should return health status when GET /health is requested', async () => {
     const res = await request(app.getHttpServer()).get('/health');
     expect(res.status).toBe(200);
     expect(res.body).toEqual(healthResponse);

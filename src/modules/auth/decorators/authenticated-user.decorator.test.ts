@@ -4,7 +4,7 @@ import type { User } from '../types/user.types';
 import { getAuthenticatedUserFromContext } from './authenticated-user.decorator';
 
 describe('getAuthenticatedUserFromContext', () => {
-  it('returns req.user when present', () => {
+  it('should return req.user when it is present', () => {
     const user: User = {
       userId: '66a000000000000000000000002',
       tgUser: { id: 2, first_name: 'Y' },
@@ -16,7 +16,7 @@ describe('getAuthenticatedUserFromContext', () => {
     expect(getAuthenticatedUserFromContext(ctx)).toEqual(user);
   });
 
-  it('throws UnauthorizedException when req.user is missing', () => {
+  it('should throw UnauthorizedException when req.user is missing', () => {
     const ctx = {
       switchToHttp: () => ({ getRequest: () => ({}) }),
     } as ExecutionContext;

@@ -109,14 +109,14 @@ describe('AuthenticationService', () => {
       expect(sut.getAccessExpiresInSeconds()).toBe(3_600);
     });
 
-    it('signAccessToken then authenticateAccessToken returns identity', async () => {
+    it('should return the identity when authenticating a signed access token', async () => {
       const identity = telegramIdentity();
       const token = await sut.signAccessToken(identity);
       const authenticated = await sut.authenticateAccessToken(token);
       expect(authenticated).toEqual(identity);
     });
 
-    it('rejects token signed with a different secret', async () => {
+    it('should reject the token when it is signed with a different secret', async () => {
       const otherSecret = 'other-access-secret-at-least-32-chars-x!!';
       const otherConfig = testAuthConfig({
         JWT_SECRET: otherSecret,
@@ -133,7 +133,7 @@ describe('AuthenticationService', () => {
       );
     });
 
-    it('rejects non-access typ', () => {
+    it('should reject the token when its type is not access', () => {
       const mockJwt = {
         signAsync: vi.fn(),
         verifyAsync: vi.fn().mockResolvedValue({
@@ -148,7 +148,7 @@ describe('AuthenticationService', () => {
       ).rejects.toBeInstanceOf(UnauthorizedException);
     });
 
-    it('rejects tampered subject', () => {
+    it('should reject the token when its subject is tampered with', () => {
       const mockJwt = {
         signAsync: vi.fn(),
         verifyAsync: vi.fn().mockResolvedValue({
@@ -163,7 +163,7 @@ describe('AuthenticationService', () => {
       ).rejects.toBeInstanceOf(UnauthorizedException);
     });
 
-    it('rejects when identity is missing or not an object', () => {
+    it('should reject the token when its identity is missing or not an object', () => {
       const mockJwt = {
         signAsync: vi.fn(),
         verifyAsync: vi.fn().mockResolvedValue({
@@ -200,7 +200,7 @@ describe('AuthenticationService', () => {
       );
     });
 
-    it('rejects unsupported identity kind in subject derivation', () => {
+    it('should reject subject derivation when the identity kind is unsupported', () => {
       const mockJwt = {
         signAsync: vi.fn(),
         verifyAsync: vi.fn().mockResolvedValue({
@@ -215,7 +215,7 @@ describe('AuthenticationService', () => {
       ).rejects.toBeInstanceOf(UnauthorizedException);
     });
 
-    it('rejects when verifyAsync fails', () => {
+    it('should reject authentication when token verification fails', () => {
       const mockJwt = {
         signAsync: vi.fn(),
         verifyAsync: vi.fn().mockRejectedValue(new Error('bad sig')),
@@ -240,14 +240,14 @@ describe('AuthenticationService', () => {
       expect(sut.getRefreshExpiresInSeconds()).toBe(86_400);
     });
 
-    it('signRefreshToken then authenticateRefreshToken returns identity', async () => {
+    it('should return the identity when authenticating a signed refresh token', async () => {
       const identity = refreshTelegramIdentity();
       const token = await sut.signRefreshToken(identity);
       const out = await sut.authenticateRefreshToken(token);
       expect(out).toEqual(identity);
     });
 
-    it('rejects refresh-shaped token signed with a non-refresh secret', async () => {
+    it('should reject the refresh token when it is signed with a non-refresh secret', async () => {
       const wrongSecret = 'wrong-signing-secret-not-jwt-refresh-32chars!!';
       const wrongSigner = new JwtService({
         secret: wrongSecret,
@@ -268,7 +268,7 @@ describe('AuthenticationService', () => {
       );
     });
 
-    it('rejects non-refresh typ', () => {
+    it('should reject the token when its type is not refresh', () => {
       const mockJwt = {
         signAsync: vi.fn(),
         verifyAsync: vi.fn().mockResolvedValue({
@@ -283,7 +283,7 @@ describe('AuthenticationService', () => {
       ).rejects.toBeInstanceOf(UnauthorizedException);
     });
 
-    it('rejects tampered subject', () => {
+    it('should reject the refresh token when its subject is tampered with', () => {
       const mockJwt = {
         signAsync: vi.fn(),
         verifyAsync: vi.fn().mockResolvedValue({
@@ -298,7 +298,7 @@ describe('AuthenticationService', () => {
       ).rejects.toBeInstanceOf(UnauthorizedException);
     });
 
-    it('rejects unsupported refresh identity kind', () => {
+    it('should reject the refresh identity when its kind is unsupported', () => {
       const mockJwt = {
         signAsync: vi.fn(),
         verifyAsync: vi.fn().mockResolvedValue({
@@ -341,15 +341,15 @@ describe('AuthenticationService', () => {
       sut = new AuthenticationService(jwtService, testAuthConfig());
     });
 
-    it('defaults access cookie name to gt_access', () => {
+    it('should use gt_access when the access cookie name is absent', () => {
       expect(sut.getAccessCookieName()).toBe('gt_access');
     });
 
-    it('defaults refresh cookie name to gt_refresh', () => {
+    it('should use gt_refresh when the refresh cookie name is absent', () => {
       expect(sut.getRefreshCookieName()).toBe('gt_refresh');
     });
 
-    it('uses trimmed custom cookie names from env', () => {
+    it('should trim custom cookie names when they are configured', () => {
       const service = new AuthenticationService(
         jwtService,
         testAuthConfig({
@@ -361,7 +361,7 @@ describe('AuthenticationService', () => {
       expect(service.getRefreshCookieName()).toBe('my_refresh');
     });
 
-    it('setAccessTokenCookie sets maxAge from expiresInSec (seconds → ms)', () => {
+    it('should convert expiration seconds to cookie maxAge milliseconds when setting an access token cookie', () => {
       const service = new AuthenticationService(
         jwtService,
         testAuthConfig({ NODE_ENV: 'dev' }),
@@ -379,7 +379,7 @@ describe('AuthenticationService', () => {
       );
     });
 
-    it('clearAccessTokenCookie clears with maxAge 0', () => {
+    it('should set maxAge to zero when clearing the access token cookie', () => {
       const res = { cookie: vi.fn() } as unknown as Response;
       sut.clearAccessTokenCookie(res);
       expect(res.cookie).toHaveBeenCalledWith(
@@ -389,7 +389,7 @@ describe('AuthenticationService', () => {
       );
     });
 
-    it('clearAllAuthCookies clears both cookies', () => {
+    it('should clear both cookies when clearing all authentication cookies', () => {
       const res = { cookie: vi.fn() } as unknown as Response;
       sut.clearAllAuthCookies(res);
       expect(res.cookie).toHaveBeenCalledTimes(2);
