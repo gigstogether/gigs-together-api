@@ -3,7 +3,7 @@ import type { VerifiedAccessToken } from '../types/access-token-identity.types';
 import { verifiedAccessTokenToUser } from './verified-access-token-to-user.mapper';
 
 describe('verifiedAccessTokenToUser', () => {
-  it('maps telegram verified token to User', () => {
+  it('should map the identity to a User when the verified token is from Telegram', () => {
     const verified: VerifiedAccessToken = {
       identity: {
         kind: 'telegram',
@@ -22,7 +22,7 @@ describe('verifiedAccessTokenToUser', () => {
     expect(user.tgUser.username).toBe('z');
   });
 
-  it('throws when identity is not telegram', () => {
+  it('should reject the identity when it is not from Telegram', () => {
     const verified = {
       identity: { kind: 'other' },
       isAdmin: false,

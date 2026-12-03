@@ -20,7 +20,7 @@ class NestDiSmokeServiceA {
 }
 
 describe('Nest DI with emitted decorator metadata (Vitest + SWC)', () => {
-  it('resolves constructor injection when metadata is emitted', async () => {
+  it('should inject constructor dependencies when decorator metadata is emitted', async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [NestDiSmokeServiceA, NestDiSmokeServiceB],
     }).compile();

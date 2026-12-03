@@ -8,6 +8,7 @@ import { defineConfig } from 'vitest/config';
  * `emitDecoratorMetadata` from `tsconfig.json` — it starts from an empty `compilerOptions` and would
  * omit `jsc.parser.decorators` unless we set `jsc` ourselves. The same `jsc` block is stored in
  * `.swcrc` for a single documented source of truth and for running `@swc/core` outside Vite.
+ * Vitest disables `.swcrc` loading so its build-only test exclusions do not apply to test transforms.
  *
  * Nest DI in tests needs SWC to emit `design:paramtypes` (`jsc.transform.decoratorMetadata: true`) and
  * legacy decorators (`legacyDecorator: true`). `import 'reflect-metadata'` in `vitest.setup.ts` only
@@ -30,6 +31,7 @@ export default defineConfig({
   plugins: [
     swc.vite({
       tsconfigFile: false,
+      swcrc: false,
       jsc: swcJscForNestTests,
     }),
   ],
@@ -40,10 +42,9 @@ export default defineConfig({
     globals: true,
     environment: 'node',
     include: [
-      'src/**/*.spec.ts',
       'src/**/*.test.ts',
       'migrations/**/*.test.ts',
-      'test/**/*.e2e-spec.ts',
+      'test/**/*.test.ts',
     ],
     setupFiles: ['./vitest.setup.ts'],
     coverage: {

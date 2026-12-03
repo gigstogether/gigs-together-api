@@ -93,7 +93,7 @@ describe('AuthorizationService', () => {
   });
 
   describe('isAdmin', () => {
-    it('loads admins from DB on first call', async () => {
+    it('should load admins from storage when checking access for the first time', async () => {
       await service.isAdmin(ADMIN_USER_ID);
       expect(userService.findActiveUserIdsByRole).toHaveBeenCalledWith(
         UserRole.Admin,
@@ -137,7 +137,7 @@ describe('AuthorizationService', () => {
       dateNowSpy.mockRestore();
     });
 
-    it('does not reload within TTL', async () => {
+    it('should reuse the cache when its TTL has not elapsed', async () => {
       await service.isAdmin(ADMIN_USER_ID);
       expect(userService.findActiveUserIdsByRole).toHaveBeenCalledTimes(1);
 
@@ -165,7 +165,7 @@ describe('AuthorizationService', () => {
   });
 
   describe('refreshAdminsCache', () => {
-    it('reloads from DB even when TTL has not elapsed', async () => {
+    it('should reload from storage on explicit refresh even when the TTL has not elapsed', async () => {
       await service.isAdmin(ADMIN_USER_ID);
       expect(userService.findActiveUserIdsByRole).toHaveBeenCalledTimes(1);
       await service.refreshAdminsCache();
