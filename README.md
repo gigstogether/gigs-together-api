@@ -549,14 +549,20 @@ tests (including HTTP tests), and the production build. These checks do not requ
 MongoDB.
 
 After pushing a branch and opening a pull request, check **CI → Backend checks** in the PR's Checks tab. Each command
-appears as a separate step, and a failed step fails the check. Actions are pinned to commit SHAs, and the workflow has
-read-only repository permissions.
+appears as a separate step, and a failed step fails the check. Actions are pinned to commit SHAs. The checks job has
+read-only repository permissions; only branch synchronization has permission to push.
 
-Railway continue to handle deployments. Requiring successful CI before merging or deploying must be configured
-separately in repository and hosting settings.
+Railway continues to handle deployments. Requiring successful CI before merging pull requests or deploying must be
+configured separately in repository and hosting settings.
 
-The [branch synchronization workflow](./.github/workflows/merge-main-to-stg.yml) automatically merges `main` into `stg`
-on push to `main`. It currently runs independently of CI.
+After successful checks on a push to `main`, CI calls the
+[branch synchronization workflow](./.github/workflows/merge-main-to-stg.yml). Failed, cancelled, or skipped checks
+prevent synchronization. Pull requests, pushes to `stg`, and manual CI runs do not synchronize branches. Synchronization
+jobs run one at a time and merge the exact checked commit, so newer unchecked commits on `main` are not included. Merge
+conflicts fail the job without pushing to `stg`.
+
+Synchronization uses `GITHUB_TOKEN`, so its push to `stg` does not trigger another GitHub Actions run. Account for this
+when configuring deployment checks for `stg`.
 
 ## Known caveats
 

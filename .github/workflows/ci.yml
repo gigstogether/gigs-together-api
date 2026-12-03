@@ -56,3 +56,12 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  merge-main-to-stg:
+    name: Merge main to stg
+    needs: checks
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+      pull-requests: read
+    uses: ./.github/workflows/merge-main-to-stg.yml
