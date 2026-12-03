@@ -298,7 +298,7 @@ applies to the Vitest pipeline.
 **`vitest.setup.ts`** imports **`reflect-metadata`**: that only provides the runtime API to _read_ metadata SWC already
 emitted; it does not _generate_ metadata.
 
-A small guard test lives in **`src/nest-di-metadata.spec.ts`** (constructor-only dependency, no `@Inject()`). If you
+A small guard test lives in **`src/nest-di-metadata.test.ts`** (constructor-only dependency, no `@Inject()`). If you
 turn off `decoratorMetadata` in the SWC config, that test should fail.
 
 ### End-to-end tests

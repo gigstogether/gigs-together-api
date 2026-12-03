@@ -40,11 +40,9 @@ export default defineConfig({
     globals: true,
     environment: 'node',
     include: [
-      'src/**/*.spec.ts',
       'src/**/*.test.ts',
       'migrations/**/*.test.ts',
       'test/**/*.test.ts',
-      'test/**/*.e2e-spec.ts',
     ],
     setupFiles: ['./vitest.setup.ts'],
     coverage: {
