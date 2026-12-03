@@ -124,7 +124,18 @@ Apply these rules to the whole repository unless a more specific instruction exi
 
 - Use Vitest for unit and integration tests in this repository.
 - Write tests for all new code.
-- Name test files as `*.test.*`. Colocate them near the module under test when practical.
+- Choose the suffix by actual scope, not by whether the test uses Nest's testing module:
+
+  | Scope       | Filename               | What it checks                                                                                  |
+  | ----------- | ---------------------- | ----------------------------------------------------------------------------------------------- |
+  | Unit        | `*.test.*`             | One unit with I/O dependencies replaced                                                         |
+  | Integration | `*.integration.test.*` | Several real components working together, such as a repository and a test database              |
+  | HTTP        | `*.http.test.*`        | HTTP routing and responses in a test application, with selected dependencies replaced           |
+  | End-to-end  | `*.e2e.test.*`         | A complete application scenario with production-style wiring and controlled test infrastructure |
+
+- Colocate unit and feature integration tests with their owner when practical. Keep application-wide HTTP and end-to-end
+  scenarios under `test/`. A mocked repository test remains a unit test; an HTTP test with a mocked application service
+  is not an end-to-end test.
 - ESLint rejects TypeScript filenames containing `.spec.` or `.e2e-spec.`. Nest CLI generates `.test.ts` files.
 - Name `describe` blocks after the unit under test (module/function/behavior group), for example
   `describe('fetchApiJson')`.

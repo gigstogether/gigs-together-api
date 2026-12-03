@@ -301,10 +301,13 @@ emitted; it does not _generate_ metadata.
 A small guard test lives in **`src/nest-di-metadata.test.ts`** (constructor-only dependency, no `@Inject()`). If you
 turn off `decoratorMetadata` in the SWC config, that test should fail.
 
-### End-to-end tests
+### HTTP tests
+
+Run all `*.http.test.ts` files, including application routes and poster uploads. These tests use an in-process Nest
+application with selected dependencies replaced. There is currently no end-to-end test suite.
 
 ```bash
-npm run test:e2e
+npm run test:http
 ```
 
 ## NestJS CLI
