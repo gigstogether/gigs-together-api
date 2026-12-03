@@ -295,6 +295,10 @@ the documented source of truth. With **`tsconfigFile: false`**, unplugin-swc doe
 `tsconfig.json`, so the explicit `jsc` block is required—do not assume `emitDecoratorMetadata` in `tsconfig.json`
 applies to the Vitest pipeline.
 
+Nest CLI uses `.swcrc` to compile the application and excludes `*.test.ts` files from its output. Vitest sets
+`swcrc: false` and supplies its transform options explicitly, so the build-only exclusion does not prevent tests from
+running.
+
 **`vitest.setup.ts`** imports **`reflect-metadata`**: that only provides the runtime API to _read_ metadata SWC already
 emitted; it does not _generate_ metadata.
 
