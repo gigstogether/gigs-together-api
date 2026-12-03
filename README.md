@@ -542,6 +542,14 @@ Example valid commits:
 
 ## CI and branch automation
 
+Branch rules:
+
+- Changes to `main` and `stg` must go through pull requests. Manual merges and direct pushes that bypass a pull request
+  are prohibited.
+- The only exception is the configured CI-controlled synchronization from `main` to `stg` after successful checks,
+  described below.
+- Direct changes to `dev` are allowed, but creating a pull request is still recommended.
+
 The [CI workflow](./.github/workflows/ci.yml) runs on pull requests and pushes to `main` or `stg`. It can also be
 started manually from the repository's Actions tab. It uses the Node.js version from `engines.node` and the npm version
 from `packageManager` in `package.json`, then runs `npm ci`, lint without automatic fixes, TypeScript checks, all Vitest
