@@ -1,3 +1,4 @@
+/* eslint vitest/expect-expect: ["error", { "assertFunctionNames": ["expect", "expectHttpError"] }] */
 import type { Server } from 'node:http';
 import { ConsoleLogger, ValidationPipe, VersioningType } from '@nestjs/common';
 import type { INestApplication, Provider } from '@nestjs/common';

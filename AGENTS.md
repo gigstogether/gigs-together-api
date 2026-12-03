@@ -125,6 +125,7 @@ Apply these rules to the whole repository unless a more specific instruction exi
 - Use Vitest for unit and integration tests in this repository.
 - Write tests for all new code.
 - Name test files as `*.test.*`. Colocate them near the module under test when practical.
+- ESLint rejects TypeScript filenames containing `.spec.` or `.e2e-spec.`. Nest CLI generates `.test.ts` files.
 - Name `describe` blocks after the unit under test (module/function/behavior group), for example
   `describe('fetchApiJson')`.
 - Keep `describe` names short and stable; do not duplicate scenario phrasing that belongs in `it`.
