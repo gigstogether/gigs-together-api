@@ -542,11 +542,35 @@ Example valid commits:
 
 ## CI and branch automation
 
-The repository currently includes one GitHub Actions workflow:
+Branch rules:
 
-- on push to `main`, GitHub Actions automatically merges `main` into `stg`
+- Changes to `main` and `stg` must go through pull requests. Manual merges and direct pushes that bypass a pull request
+  are prohibited.
+- The only exception is the configured CI-controlled synchronization from `main` to `stg` after successful checks,
+  described below.
+- Direct changes to `dev` are allowed, but creating a pull request is still recommended.
 
-There is no general CI workflow for linting, tests, or builds in this repository at the moment.
+The [CI workflow](./.github/workflows/ci.yml) runs on pull requests and pushes to `main` or `stg`. It can also be
+started manually from the repository's Actions tab. It uses the Node.js version from `engines.node` and the npm version
+from `packageManager` in `package.json`, then runs `npm ci`, lint without automatic fixes, TypeScript checks, all Vitest
+tests (including HTTP tests), and the production build. These checks do not require application secrets or a running
+MongoDB.
+
+After pushing a branch and opening a pull request, check **CI → Backend checks** in the PR's Checks tab. Each command
+appears as a separate step, and a failed step fails the check. Actions are pinned to commit SHAs. The checks job has
+read-only repository permissions; only branch synchronization has permission to push.
+
+Railway continues to handle deployments. Requiring successful CI before merging pull requests or deploying must be
+configured separately in repository and hosting settings.
+
+After successful checks on a push to `main`, CI calls the
+[branch synchronization workflow](./.github/workflows/merge-main-to-stg.yml). Failed, cancelled, or skipped checks
+prevent synchronization. Pull requests, pushes to `stg`, and manual CI runs do not synchronize branches. Synchronization
+jobs run one at a time and merge the exact checked commit, so newer unchecked commits on `main` are not included. Merge
+conflicts fail the job without pushing to `stg`.
+
+Synchronization uses `GITHUB_TOKEN`, so its push to `stg` does not trigger another GitHub Actions run. Account for this
+when configuring deployment checks for `stg`.
 
 ## Known caveats
 
