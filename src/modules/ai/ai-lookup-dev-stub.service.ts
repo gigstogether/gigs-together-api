@@ -11,8 +11,8 @@ import type { AiGigLookupParams, AiGigLookupResult } from './ai-lookup.types';
 export class AiLookupDevStubService {
   private readonly logger = new Logger(AiLookupDevStubService.name);
   private static readonly DEV_STUB_COUNTRY = 'ES';
-  private static readonly DEV_STUB_LOCALITY = 'barcelona';
-  private static readonly DEV_STUB_VENUE = 'Sala Razzmatazz';
+  private static readonly DEV_STUB_LOCALITY = 'Barcelona';
+  private static readonly DEV_STUB_VENUE = 'Razzmatazz';
   private static readonly DEV_STUB_TICKETS_URL = 'https://example.com/dev-stub';
   // Cache the environment classification as part of this singleton's immutable configuration.
   private readonly isProduction: boolean;
@@ -78,13 +78,9 @@ export class AiLookupDevStubService {
     );
 
     const normalizedName = params.name.trim();
-    const normalizedLocation = params.location.trim();
     const title = normalizedName
       ? `[DEV STUB] ${normalizedName}`
       : '[DEV STUB] Example Gig';
-    const venue = normalizedLocation
-      ? `${AiLookupDevStubService.DEV_STUB_VENUE} (${normalizedLocation})`
-      : AiLookupDevStubService.DEV_STUB_VENUE;
     return {
       title,
       date: futureDate.toISOString(),
@@ -93,7 +89,7 @@ export class AiLookupDevStubService {
       locationHint: {
         locality: AiLookupDevStubService.DEV_STUB_LOCALITY,
         country: AiLookupDevStubService.DEV_STUB_COUNTRY,
-        venue,
+        venue: AiLookupDevStubService.DEV_STUB_VENUE,
       },
     };
   }
