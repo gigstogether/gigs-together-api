@@ -84,6 +84,70 @@ describe('LocalityService', () => {
     });
   });
 
+  it.each(['Barcelona', ' barCELona ', 'Bárcelona', 'B.C.N.'])(
+    'should find a unique Locality by its name or alias when the query is %j',
+    async (name) => {
+      findMock.mockResolvedValueOnce([LOCALITY]);
+
+      await expect(
+        service.findUniqueLocalityByName({ countryIso: ' es ', name }),
+      ).resolves.toEqual(LOCALITY);
+      expect(findMock).toHaveBeenCalledWith({ countryIso: 'ES' });
+    },
+  );
+
+  it.each(['', '   ', '...'])(
+    'should skip Locality lookup when the name has no search characters: %j',
+    async (name) => {
+      await expect(
+        service.findUniqueLocalityByName({ countryIso: 'ES', name }),
+      ).resolves.toBeNull();
+      expect(findMock).not.toHaveBeenCalled();
+    },
+  );
+
+  it('should return no Locality match when the Country is unsupported', async () => {
+    hasCountryMock.mockReturnValueOnce(false);
+
+    await expect(
+      service.findUniqueLocalityByName({ countryIso: 'XX', name: 'Barcelona' }),
+    ).resolves.toBeNull();
+    expect(findMock).not.toHaveBeenCalled();
+  });
+
+  it('should return no Locality match when the name is absent from the country catalog', async () => {
+    findMock.mockResolvedValueOnce([LOCALITY]);
+
+    await expect(
+      service.findUniqueLocalityByName({ countryIso: 'ES', name: 'Madrid' }),
+    ).resolves.toBeNull();
+  });
+
+  it('should return no Locality match when multiple Localities share a name or alias', async () => {
+    findMock.mockResolvedValueOnce([
+      LOCALITY,
+      {
+        ...LOCALITY,
+        id: 'other-locality',
+        name: 'Other city',
+        aliases: ['Barcelona'],
+      },
+    ]);
+
+    await expect(
+      service.findUniqueLocalityByName({ countryIso: 'ES', name: 'Barcelona' }),
+    ).resolves.toBeNull();
+  });
+
+  it('should propagate a Locality catalog failure instead of treating it as no match', async () => {
+    const failure = new Error('Locality catalog unavailable');
+    findMock.mockRejectedValueOnce(failure);
+
+    await expect(
+      service.findUniqueLocalityByName({ countryIso: 'ES', name: 'Barcelona' }),
+    ).rejects.toBe(failure);
+  });
+
   it('should return requested Localities in id order', async () => {
     const secondLocality = {
       ...LOCALITY,

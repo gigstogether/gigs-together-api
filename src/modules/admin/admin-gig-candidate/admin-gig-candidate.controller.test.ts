@@ -101,6 +101,7 @@ describe('AdminGigCandidateController', () => {
         country: 'ES',
         venue: 'Venue',
       },
+      locationMatch: null,
     }),
   } satisfies Pick<
     GigCandidateService,
@@ -299,6 +300,7 @@ describe('AdminGigCandidateController', () => {
         country: 'ES',
         venue: 'Venue',
       },
+      locationMatch: null,
     });
     expect(gigCandidateService.lookupGigDetails).toHaveBeenCalledWith({
       title: 'Band',

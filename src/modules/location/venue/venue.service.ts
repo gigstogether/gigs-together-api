@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { LocalityService } from '../locality/locality.service';
+import { toGeographicSearchKey } from '../geographic-name.validators';
 import { VenueNameConflictError } from './venue.errors';
 import { VENUE_REPOSITORY } from './repositories/venue.repository';
 import type { VenueRepository } from './repositories/venue.repository';
@@ -28,6 +29,11 @@ export interface CreateVenueParams {
 export interface FindVenuesParams {
   localityId?: string;
   isActive?: boolean;
+}
+
+export interface FindVenueByNameParams {
+  localityId: string;
+  name: string;
 }
 
 export interface UpdateVenueParams {
@@ -116,6 +122,24 @@ export class VenueService {
     const venues = await this.venueRepository.find(repositoryParams);
 
     return { locality, venues };
+  }
+
+  async findUniqueActiveVenueByName(
+    params: FindVenueByNameParams,
+  ): Promise<Venue | null> {
+    const nameKey = toGeographicSearchKey(params.name);
+    if (!nameKey) {
+      return null;
+    }
+
+    const catalog = await this.getActiveVenueCatalog(params.localityId);
+    const matches = catalog.venues.filter((venue) =>
+      [venue.name, ...venue.aliases].some(
+        (name) => toGeographicSearchKey(name) === nameKey,
+      ),
+    );
+
+    return matches.length === 1 ? matches[0] : null;
   }
 
   async getActiveVenueSelection(venueIds: string[]): Promise<VenueSelection> {

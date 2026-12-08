@@ -42,12 +42,27 @@ describe('AiLookupDevStubService', () => {
       ticketsUrl: 'https://example.com/dev-stub',
       posterUrl: 'https://cdn.example/default.jpg',
       locationHint: {
-        locality: 'barcelona',
+        locality: 'Barcelona',
         country: 'ES',
-        venue: 'Sala Razzmatazz (Barcelona)',
+        venue: 'Razzmatazz',
       },
     });
   });
+
+  it.each(['Barcelona, Spain', 'Barcelona', '  Barcelona, ES  ', ''])(
+    'should return catalog names without query text when the location is %j',
+    (location) => {
+      const service = createService({ AI_LOOKUP_DEV_STUB: 'true' });
+
+      const gig = service.getStubGig({ name: 'Band', location });
+
+      expect(gig?.locationHint).toEqual({
+        locality: 'Barcelona',
+        country: 'ES',
+        venue: 'Razzmatazz',
+      });
+    },
+  );
 
   it.each(['production', 'prod', ' PRODUCTION ', ' PROD '])(
     'should not return a stub gig when NODE_ENV is %s and the flag is enabled',

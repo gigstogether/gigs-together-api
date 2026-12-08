@@ -24,7 +24,10 @@ import {
   GigCandidateConflictError,
 } from './gig-candidate-state-machine';
 import { GigCandidateService } from './gig-candidate.service';
-import type { MessengerGigCandidateImage } from './gig-candidate.service';
+import type {
+  GigCandidateLookupLocationMatch,
+  MessengerGigCandidateImage,
+} from './gig-candidate.service';
 import { GigCandidateStatus } from './types/gig-candidate-status.enum';
 import type { GigCandidate } from './types/gig-candidate.types';
 import { GigCandidateApprovalValidationError } from './gig-candidate-approval/gig-candidate-approval';
@@ -38,6 +41,7 @@ import { AlertingService } from '@modules/alerting/alerting.service';
 import { CommunityService } from '@modules/community/community.service';
 import { LocalityService } from '@modules/location/locality/locality.service';
 import { VenueService } from '@modules/location/venue/venue.service';
+import type { GigCandidateGigDraft } from '@modules/gig/types/gig.types';
 
 describe('GigCandidateService', () => {
   const jpegContentType = 'image/jpeg';
@@ -127,11 +131,15 @@ describe('GigCandidateService', () => {
   };
 
   const localityServiceMock = {
+    findUniqueLocalityByName:
+      vi.fn<LocalityService['findUniqueLocalityByName']>(),
     getLocalityById: vi.fn(),
     getLocalitiesByIds: vi.fn(),
   };
 
   const venueServiceMock = {
+    findUniqueActiveVenueByName:
+      vi.fn<VenueService['findUniqueActiveVenueByName']>(),
     getActiveVenueSelection: vi.fn(),
     getVenueSelections: vi.fn(),
   };
@@ -196,6 +204,8 @@ describe('GigCandidateService', () => {
   }
 
   beforeEach(async () => {
+    localityServiceMock.findUniqueLocalityByName.mockResolvedValue(null);
+    venueServiceMock.findUniqueActiveVenueByName.mockResolvedValue(null);
     gigPosterServiceMock.upload.mockResolvedValue(undefined);
     bucketServiceMock.upload.mockResolvedValue('/suggestions/image-id');
     gigServiceMock.generateUniquePublicId.mockImplementation(
@@ -697,6 +707,62 @@ describe('GigCandidateService', () => {
   });
 
   describe('createPublicGigCandidate', () => {
+    it.each([
+      {
+        condition: 'matches the start date',
+        endDate: '2026-08-01',
+        hasEndDate: false,
+      },
+      {
+        condition: 'is after the start date',
+        endDate: '2026-08-02',
+        hasEndDate: true,
+      },
+    ])(
+      'should normalize the saved end date when it $condition',
+      async ({ endDate, hasEndDate }) => {
+        const expectedGigDraft: GigCandidateGigDraft = {
+          communityIds: ['507f1f77bcf86cd799439011'],
+          title: 'Band',
+          date: Date.UTC(2026, 7, 1),
+        };
+        if (hasEndDate)
+          expectedGigDraft.endDate = Date.parse(`${endDate}T00:00:00.000Z`);
+        const created = buildGigCandidate({
+          localityId: '507f1f77bcf86cd799439012',
+          gigDraft: expectedGigDraft,
+        });
+        gigCandidateRepositoryMock.createId.mockReturnValue(created.id);
+        gigCandidateRepositoryMock.createGigCandidate.mockResolvedValue(
+          created,
+        );
+        telegramServiceMock.sendGigCandidateIntakePost.mockResolvedValue(
+          undefined,
+        );
+
+        await service.createPublicGigCandidate({
+          gig: {
+            communityId: '507f1f77bcf86cd799439011',
+            localityId: '507f1f77bcf86cd799439012',
+            title: 'Band',
+            date: '2026-08-01',
+            endDate,
+          },
+          user: {
+            userId: '66a000000000000000000000001',
+            tgUser: { id: 1, first_name: 'A' },
+            isAdmin: false,
+          },
+        });
+
+        expect(
+          gigCandidateRepositoryMock.createGigCandidate,
+        ).toHaveBeenCalledWith(
+          expect.objectContaining({ gigDraft: expectedGigDraft }),
+        );
+      },
+    );
+
     it('should throw BadRequestException when title is missing', async () => {
       await expect(
         service.createPublicGigCandidate({
@@ -1359,6 +1425,61 @@ describe('GigCandidateService', () => {
   });
 
   describe('createAdminGigCandidate', () => {
+    it.each([
+      {
+        condition: 'matches the start date',
+        endDate: Date.UTC(2026, 7, 1),
+        hasEndDate: false,
+      },
+      {
+        condition: 'is after the start date',
+        endDate: Date.UTC(2026, 7, 2),
+        hasEndDate: true,
+      },
+    ])(
+      'should normalize the saved end date when it $condition',
+      async ({ endDate, hasEndDate }) => {
+        const poster = { bucketPath: 'gigs/default.jpg' };
+        const gigDraft: GigCandidateGigDraft = {
+          communityIds: ['507f1f77bcf86cd799439011'],
+          title: 'Band',
+          date: Date.UTC(2026, 7, 1),
+          endDate,
+        };
+        const expectedGigDraft: GigCandidateGigDraft = {
+          communityIds: [...gigDraft.communityIds],
+          title: gigDraft.title,
+          date: gigDraft.date,
+          poster,
+        };
+        if (hasEndDate) expectedGigDraft.endDate = endDate;
+        const created = buildGigCandidate({
+          status: GigCandidateStatus.Reviewing,
+          gigDraft: expectedGigDraft,
+        });
+        gigCandidateRepositoryMock.createId.mockReturnValue(created.id);
+        gigCandidateRepositoryMock.createGigCandidate.mockResolvedValue(
+          created,
+        );
+        gigPosterServiceMock.upload.mockResolvedValue({ storedPoster: poster });
+        telegramServiceMock.sendGigCandidateModerationPost.mockResolvedValue(
+          undefined,
+        );
+
+        await service.createAdminGigCandidate({
+          userId: '507f1f77bcf86cd799439088',
+          gigDraft,
+        });
+
+        expect(
+          gigCandidateRepositoryMock.createGigCandidate,
+        ).toHaveBeenCalledWith(
+          expect.objectContaining({ gigDraft: expectedGigDraft }),
+        );
+        expect(gigDraft.endDate).toBe(endDate);
+      },
+    );
+
     it('should create Reviewing GigCandidate with admin origin', async () => {
       const gigCandidateId = '507f1f77bcf86cd799439099';
       const userId = '507f1f77bcf86cd799439088';
@@ -1830,6 +1951,74 @@ describe('GigCandidateService', () => {
   });
 
   describe('updateAdminGigCandidateGigDraft', () => {
+    it.each([
+      {
+        condition: 'matches the start date',
+        date: Date.UTC(2026, 7, 1),
+        endDate: Date.UTC(2026, 7, 1),
+        hasEndDate: false,
+      },
+      {
+        condition: 'is after the start date',
+        date: Date.UTC(2026, 7, 1),
+        endDate: Date.UTC(2026, 7, 2),
+        hasEndDate: true,
+      },
+      {
+        condition: 'has no start date',
+        date: undefined,
+        endDate: Date.UTC(2026, 7, 2),
+        hasEndDate: true,
+      },
+    ])(
+      'should normalize the saved end date when it $condition',
+      async ({ date, endDate, hasEndDate }) => {
+        const gigDraft: GigCandidateGigDraft = {
+          communityIds: ['507f1f77bcf86cd799439011'],
+          title: 'Band',
+          endDate,
+        };
+        const expectedGigDraft: GigCandidateGigDraft = {
+          communityIds: [...gigDraft.communityIds],
+          title: gigDraft.title,
+        };
+        if (date !== undefined) {
+          gigDraft.date = date;
+          expectedGigDraft.date = date;
+        }
+        if (hasEndDate) expectedGigDraft.endDate = endDate;
+        const reviewing = buildGigCandidate({
+          status: GigCandidateStatus.Reviewing,
+          gigDraft: {
+            date: Date.UTC(2026, 7, 1),
+            endDate: Date.UTC(2026, 7, 3),
+          },
+        });
+        const updated = buildGigCandidate({
+          status: GigCandidateStatus.Reviewing,
+          version: 1,
+          gigDraft: expectedGigDraft,
+        });
+        gigCandidateRepositoryMock.findById.mockResolvedValue(reviewing);
+        gigCandidateRepositoryMock.updateGigCandidateGigDraft.mockResolvedValue(
+          updated,
+        );
+
+        await service.updateAdminGigCandidateGigDraft({
+          gigCandidateId: reviewing.id,
+          expectedVersion: 0,
+          gigDraft,
+        });
+
+        expect(
+          gigCandidateRepositoryMock.updateGigCandidateGigDraft,
+        ).toHaveBeenCalledWith(
+          expect.objectContaining({ gigDraft: expectedGigDraft }),
+        );
+        expect(gigDraft.endDate).toBe(endDate);
+      },
+    );
+
     it('should preserve stored poster when update has no new poster input', async () => {
       const poster = { bucketPath: 'gigCandidate/poster.jpg' };
       const reviewing = buildGigCandidate({
@@ -1997,6 +2186,7 @@ describe('GigCandidateService', () => {
           country: 'ES',
           venue: 'Venue',
         },
+        locationMatch: null,
       });
       expect(aiServiceMock.lookupGig).toHaveBeenCalledWith({
         name: 'Band',
@@ -2007,6 +2197,80 @@ describe('GigCandidateService', () => {
       ).not.toHaveBeenCalled();
       expect(
         gigCandidateRepositoryMock.updateGigCandidateGigDraft,
+      ).not.toHaveBeenCalled();
+    });
+
+    it.each([false, true])(
+      'should return the unique catalog location when a Venue match exists: %s',
+      async (hasVenueMatch) => {
+        const locality = {
+          id: '507f1f77bcf86cd799439011',
+          countryIso: 'ES',
+          name: 'Barcelona',
+          aliases: ['BCN'],
+          timeZone: 'Europe/Madrid',
+        };
+        const venue = {
+          id: '507f1f77bcf86cd799439012',
+          localityId: locality.id,
+          name: 'Razzmatazz',
+          aliases: ['Sala Razzmatazz'],
+          isActive: true,
+        };
+        aiServiceMock.lookupGig.mockResolvedValueOnce({
+          title: 'Band',
+          date: '2026-09-20',
+          ticketsUrl: '',
+          locationHint: {
+            locality: 'BCN',
+            country: 'es',
+            venue: 'Sala Razzmatazz',
+          },
+        });
+        localityServiceMock.findUniqueLocalityByName.mockResolvedValueOnce(
+          locality,
+        );
+        venueServiceMock.findUniqueActiveVenueByName.mockResolvedValueOnce(
+          hasVenueMatch ? venue : null,
+        );
+
+        const lookup = await service.lookupGigDetails({
+          title: 'Band',
+          location: 'Barcelona',
+        });
+
+        const expectedMatch: GigCandidateLookupLocationMatch = {
+          countryIso: 'ES',
+          localityId: locality.id,
+        };
+        if (hasVenueMatch) expectedMatch.venueId = venue.id;
+        expect(lookup?.locationMatch).toEqual(expectedMatch);
+        expect(
+          localityServiceMock.findUniqueLocalityByName,
+        ).toHaveBeenCalledWith({
+          countryIso: 'es',
+          name: 'BCN',
+        });
+        expect(
+          venueServiceMock.findUniqueActiveVenueByName,
+        ).toHaveBeenCalledWith({
+          localityId: locality.id,
+          name: 'Sala Razzmatazz',
+        });
+      },
+    );
+
+    it('should skip catalog matching when AI finds no gig', async () => {
+      aiServiceMock.lookupGig.mockResolvedValueOnce(null);
+
+      await expect(
+        service.lookupGigDetails({ title: 'Band', location: 'Barcelona' }),
+      ).resolves.toBeNull();
+      expect(
+        localityServiceMock.findUniqueLocalityByName,
+      ).not.toHaveBeenCalled();
+      expect(
+        venueServiceMock.findUniqueActiveVenueByName,
       ).not.toHaveBeenCalled();
     });
   });

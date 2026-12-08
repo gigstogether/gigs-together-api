@@ -3,6 +3,7 @@ import type { V1LocalityListItemResponseBody } from '../../../locality/types/req
 export interface V1VenueListItemResponseBody {
   id: string;
   name: string;
+  aliases: string[];
 }
 
 export interface V1VenueListResponseBody {
