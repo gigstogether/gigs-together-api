@@ -308,6 +308,10 @@ suggestions may be incomplete. A web form submission selects one existing Locali
 distinct active Venues from that Locality. The Country field is only a Locality catalog filter and is not persisted on
 the candidate.
 
+Public and admin GigCandidate creation and admin draft updates omit `gigDraft.endDate` when it equals `gigDraft.date`,
+matching the single-day Gig representation. A later end date is preserved; an incomplete admin draft without a start
+date keeps its end date.
+
 When the web form does not select a Venue, the candidate stores the selected Locality temporarily at
 `GigCandidate.localityId`. When it selects a Venue, the candidate stores `gigDraft.venueIds` and omits the root
 `localityId`. The two forms of assignment must never coexist. Approval requires the final physical location to contain a

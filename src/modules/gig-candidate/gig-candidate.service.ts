@@ -830,7 +830,7 @@ export class GigCandidateService {
     const preparedPoster =
       await this.gigCandidatePosterService.prepareDraftPoster({
         gigCandidateId: id,
-        gigDraft,
+        gigDraft: this.normalizeGigCandidateEndDate(gigDraft),
         location: {
           name: locality.name,
           countryIso: locality.countryIso,
@@ -909,6 +909,16 @@ export class GigCandidateService {
     };
   }
 
+  private normalizeGigCandidateEndDate(
+    sourceGigDraft: GigCandidateGigDraft,
+  ): GigCandidateGigDraft {
+    const gigDraft = { ...sourceGigDraft };
+    if (gigDraft.date !== undefined && gigDraft.endDate === gigDraft.date) {
+      delete gigDraft.endDate;
+    }
+    return gigDraft;
+  }
+
   private async prepareAdminGigCandidateGigDraft(
     sourceGigDraft: GigCandidateGigDraft,
     localityId: string | undefined,
@@ -929,7 +939,10 @@ export class GigCandidateService {
       gigDraft.venueIds = location.venueIds;
     }
 
-    return { gigDraft, location };
+    return {
+      gigDraft: this.normalizeGigCandidateEndDate(gigDraft),
+      location,
+    };
   }
 
   private parseAndValidateCreateBody(
