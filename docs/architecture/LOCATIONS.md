@@ -213,6 +213,24 @@ When editing a candidate or Gig, the form restores saved values only. An empty c
 changing Community assignments never substitutes a default or clears Country, Locality, or Venue values. Only the
 coverage ordering changes; location fields remain individually editable.
 
+### AI Lookup Location Matching
+
+`POST /v1/admin/gig-candidates/lookup` returns `{ gigDraft: null }` when AI finds no gig. When a gig is found, the
+response contains `gigDraft`, the original `locationHint` (`locality`, `country`, `venue`), and a required
+`locationMatch`. The application service performs catalog matching after either the real AI provider or the development
+stub returns names; neither AI implementation selects database IDs.
+
+`locationMatch` is `null` unless exactly one Locality matches the hinted Country and Locality name or alias. Otherwise,
+it contains `countryIso` and `localityId`, plus `venueId` only when exactly one active Venue in that Locality matches
+the hinted Venue name or alias. Matching uses the shared geographic search normalization, including case, diacritics,
+punctuation, and whitespace. Ambiguous names never select the first record. Catalog failures propagate as failures
+instead of being reported as missing matches.
+
+The form applies the returned IDs without matching names against its cached catalog. A Locality-only match clears any
+previous Venue selection and keeps the hint for manual selection. A full match hides the hint. An unmatched location
+keeps existing location values and shows the hint. Lookup does not persist candidate state; normal save validation still
+checks all references and Venue membership in the selected Locality.
+
 ## Community Administration
 
 `/admin/communities` manages the current Community fields through create and edit dialogs. Names are selected from

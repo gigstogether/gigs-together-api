@@ -24,7 +24,10 @@ import {
   GigCandidateConflictError,
 } from './gig-candidate-state-machine';
 import { GigCandidateService } from './gig-candidate.service';
-import type { MessengerGigCandidateImage } from './gig-candidate.service';
+import type {
+  GigCandidateLookupLocationMatch,
+  MessengerGigCandidateImage,
+} from './gig-candidate.service';
 import { GigCandidateStatus } from './types/gig-candidate-status.enum';
 import type { GigCandidate } from './types/gig-candidate.types';
 import { GigCandidateApprovalValidationError } from './gig-candidate-approval/gig-candidate-approval';
@@ -128,11 +131,15 @@ describe('GigCandidateService', () => {
   };
 
   const localityServiceMock = {
+    findUniqueLocalityByName:
+      vi.fn<LocalityService['findUniqueLocalityByName']>(),
     getLocalityById: vi.fn(),
     getLocalitiesByIds: vi.fn(),
   };
 
   const venueServiceMock = {
+    findUniqueActiveVenueByName:
+      vi.fn<VenueService['findUniqueActiveVenueByName']>(),
     getActiveVenueSelection: vi.fn(),
     getVenueSelections: vi.fn(),
   };
@@ -197,6 +204,8 @@ describe('GigCandidateService', () => {
   }
 
   beforeEach(async () => {
+    localityServiceMock.findUniqueLocalityByName.mockResolvedValue(null);
+    venueServiceMock.findUniqueActiveVenueByName.mockResolvedValue(null);
     gigPosterServiceMock.upload.mockResolvedValue(undefined);
     bucketServiceMock.upload.mockResolvedValue('/suggestions/image-id');
     gigServiceMock.generateUniquePublicId.mockImplementation(
@@ -2177,6 +2186,7 @@ describe('GigCandidateService', () => {
           country: 'ES',
           venue: 'Venue',
         },
+        locationMatch: null,
       });
       expect(aiServiceMock.lookupGig).toHaveBeenCalledWith({
         name: 'Band',
@@ -2187,6 +2197,80 @@ describe('GigCandidateService', () => {
       ).not.toHaveBeenCalled();
       expect(
         gigCandidateRepositoryMock.updateGigCandidateGigDraft,
+      ).not.toHaveBeenCalled();
+    });
+
+    it.each([false, true])(
+      'should return the unique catalog location when a Venue match exists: %s',
+      async (hasVenueMatch) => {
+        const locality = {
+          id: '507f1f77bcf86cd799439011',
+          countryIso: 'ES',
+          name: 'Barcelona',
+          aliases: ['BCN'],
+          timeZone: 'Europe/Madrid',
+        };
+        const venue = {
+          id: '507f1f77bcf86cd799439012',
+          localityId: locality.id,
+          name: 'Razzmatazz',
+          aliases: ['Sala Razzmatazz'],
+          isActive: true,
+        };
+        aiServiceMock.lookupGig.mockResolvedValueOnce({
+          title: 'Band',
+          date: '2026-09-20',
+          ticketsUrl: '',
+          locationHint: {
+            locality: 'BCN',
+            country: 'es',
+            venue: 'Sala Razzmatazz',
+          },
+        });
+        localityServiceMock.findUniqueLocalityByName.mockResolvedValueOnce(
+          locality,
+        );
+        venueServiceMock.findUniqueActiveVenueByName.mockResolvedValueOnce(
+          hasVenueMatch ? venue : null,
+        );
+
+        const lookup = await service.lookupGigDetails({
+          title: 'Band',
+          location: 'Barcelona',
+        });
+
+        const expectedMatch: GigCandidateLookupLocationMatch = {
+          countryIso: 'ES',
+          localityId: locality.id,
+        };
+        if (hasVenueMatch) expectedMatch.venueId = venue.id;
+        expect(lookup?.locationMatch).toEqual(expectedMatch);
+        expect(
+          localityServiceMock.findUniqueLocalityByName,
+        ).toHaveBeenCalledWith({
+          countryIso: 'es',
+          name: 'BCN',
+        });
+        expect(
+          venueServiceMock.findUniqueActiveVenueByName,
+        ).toHaveBeenCalledWith({
+          localityId: locality.id,
+          name: 'Sala Razzmatazz',
+        });
+      },
+    );
+
+    it('should skip catalog matching when AI finds no gig', async () => {
+      aiServiceMock.lookupGig.mockResolvedValueOnce(null);
+
+      await expect(
+        service.lookupGigDetails({ title: 'Band', location: 'Barcelona' }),
+      ).resolves.toBeNull();
+      expect(
+        localityServiceMock.findUniqueLocalityByName,
+      ).not.toHaveBeenCalled();
+      expect(
+        venueServiceMock.findUniqueActiveVenueByName,
       ).not.toHaveBeenCalled();
     });
   });

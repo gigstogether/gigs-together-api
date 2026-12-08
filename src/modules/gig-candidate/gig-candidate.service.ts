@@ -119,6 +119,13 @@ export interface GigCandidateLocationHint {
 export interface GigCandidateLookupResult {
   gigDraft: GigCandidateLookupGigDraft;
   locationHint: GigCandidateLocationHint;
+  locationMatch: GigCandidateLookupLocationMatch | null;
+}
+
+export interface GigCandidateLookupLocationMatch {
+  countryIso: string;
+  localityId: string;
+  venueId?: string;
 }
 
 export interface SendGigCandidateToModerationParams {
@@ -570,7 +577,33 @@ export class GigCandidateService {
     return {
       gigDraft,
       locationHint: { ...lookup.locationHint },
+      locationMatch: await this.findLookupLocationMatch(lookup.locationHint),
     };
+  }
+
+  private async findLookupLocationMatch(
+    hint: GigCandidateLocationHint,
+  ): Promise<GigCandidateLookupLocationMatch | null> {
+    const locality = await this.localityService.findUniqueLocalityByName({
+      countryIso: hint.country,
+      name: hint.locality,
+    });
+    if (locality === null) {
+      return null;
+    }
+
+    const match: GigCandidateLookupLocationMatch = {
+      countryIso: locality.countryIso,
+      localityId: locality.id,
+    };
+    const venue = await this.venueService.findUniqueActiveVenueByName({
+      localityId: locality.id,
+      name: hint.venue,
+    });
+    if (venue !== null) {
+      match.venueId = venue.id;
+    }
+    return match;
   }
 
   async sendGigCandidateToModeration(
