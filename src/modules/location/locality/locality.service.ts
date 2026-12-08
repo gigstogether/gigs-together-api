@@ -7,6 +7,7 @@ import {
   NotImplementedException,
 } from '@nestjs/common';
 import { CountryService } from '../country/country.service';
+import { toGeographicSearchKey } from '../geographic-name.validators';
 import { LocalityNameConflictError } from './locality.errors';
 import { LOCALITY_REPOSITORY } from './repositories/locality.repository';
 import type { LocalityRepository } from './repositories/locality.repository';
@@ -32,6 +33,11 @@ export interface CreateLocalityParams {
 
 export interface FindLocalitiesParams {
   countryIso?: string;
+}
+
+export interface FindLocalityByNameParams {
+  countryIso: string;
+  name: string;
 }
 
 export interface UpdateLocalityParams {
@@ -141,6 +147,25 @@ export class LocalityService {
     this.assertCountriesExist(localities);
 
     return localities;
+  }
+
+  async findUniqueLocalityByName(
+    params: FindLocalityByNameParams,
+  ): Promise<Locality | null> {
+    const countryIso = params.countryIso.trim().toUpperCase();
+    const nameKey = toGeographicSearchKey(params.name);
+    if (!nameKey || !this.countryService.hasCountry(countryIso)) {
+      return null;
+    }
+
+    const localities = await this.findLocalities({ countryIso });
+    const matches = localities.filter((locality) =>
+      [locality.name, ...locality.aliases].some(
+        (name) => toGeographicSearchKey(name) === nameKey,
+      ),
+    );
+
+    return matches.length === 1 ? matches[0] : null;
   }
 
   async updateLocality(params: UpdateLocalityParams): Promise<Locality> {

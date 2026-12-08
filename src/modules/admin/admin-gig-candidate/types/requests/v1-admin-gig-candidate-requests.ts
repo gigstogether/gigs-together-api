@@ -53,6 +53,13 @@ export interface V1AdminGigCandidateLookupLocationHintResponseBody {
 interface V1AdminGigCandidateLookupMatchResponseBody {
   gigDraft: V1AdminGigCandidateLookupGigDraftResponseBody;
   locationHint: V1AdminGigCandidateLookupLocationHintResponseBody;
+  locationMatch: V1AdminGigCandidateLookupLocationMatchResponseBody | null;
+}
+
+export interface V1AdminGigCandidateLookupLocationMatchResponseBody {
+  countryIso: string;
+  localityId: string;
+  venueId?: string;
 }
 
 interface V1AdminGigCandidateLookupNoMatchResponseBody {

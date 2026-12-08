@@ -7,5 +7,6 @@ export function mapV1VenueListItemResponse(
   return {
     id: venue.id,
     name: venue.name,
+    aliases: venue.aliases,
   };
 }

@@ -169,6 +169,8 @@ export function mapV1AdminGigCandidateLookupResponse(
   return {
     gigDraft: { ...lookup.gigDraft },
     locationHint: { ...lookup.locationHint },
+    locationMatch:
+      lookup.locationMatch === null ? null : { ...lookup.locationMatch },
   };
 }
 

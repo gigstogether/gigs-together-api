@@ -9,6 +9,7 @@ import { LocalityService } from '../locality/locality.service';
 import { VenueNameConflictError } from './venue.errors';
 import { VenueService } from './venue.service';
 import { VENUE_REPOSITORY } from './repositories/venue.repository';
+import type { FindVenuesParams } from './repositories/venue.repository';
 
 const VENUE_ID = '690a1fdb17f0a7771e9c1c33';
 const LOCALITY_ID = '690a1fdb17f0a7771e9c1c32';
@@ -99,6 +100,93 @@ describe('VenueService', () => {
       aliases: ['Apolo'],
       isActive: true,
     });
+  });
+
+  it.each(['Sala Apolo', ' sáLA apólo ', 'A.P.O.L.O.'])(
+    'should find a unique active Venue by its name or alias when the query is %j',
+    async (name) => {
+      findMock.mockResolvedValueOnce([VENUE]);
+
+      await expect(
+        service.findUniqueActiveVenueByName({ localityId: LOCALITY_ID, name }),
+      ).resolves.toEqual(VENUE);
+      expect(findMock).toHaveBeenCalledWith({
+        localityId: LOCALITY_ID,
+        isActive: true,
+      });
+    },
+  );
+
+  it.each(['', '   ', '...'])(
+    'should skip Venue lookup when the name has no search characters: %j',
+    async (name) => {
+      await expect(
+        service.findUniqueActiveVenueByName({ localityId: LOCALITY_ID, name }),
+      ).resolves.toBeNull();
+      expect(findMock).not.toHaveBeenCalled();
+    },
+  );
+
+  it('should return no Venue match when the name is absent from the Locality catalog', async () => {
+    findMock.mockResolvedValueOnce([VENUE]);
+
+    await expect(
+      service.findUniqueActiveVenueByName({
+        localityId: LOCALITY_ID,
+        name: 'Razzmatazz',
+      }),
+    ).resolves.toBeNull();
+  });
+
+  it('should exclude inactive Venues and Venues from another Locality when matching names', async () => {
+    const storedVenues = [
+      { ...VENUE, isActive: false },
+      { ...VENUE, id: 'other-venue', localityId: 'other-locality' },
+    ];
+    findMock.mockImplementationOnce((params: FindVenuesParams) =>
+      Promise.resolve(
+        storedVenues.filter(
+          (venue) =>
+            (params.localityId === undefined ||
+              venue.localityId === params.localityId) &&
+            (params.isActive === undefined ||
+              venue.isActive === params.isActive),
+        ),
+      ),
+    );
+
+    await expect(
+      service.findUniqueActiveVenueByName({
+        localityId: LOCALITY_ID,
+        name: 'Sala Apolo',
+      }),
+    ).resolves.toBeNull();
+  });
+
+  it('should return no Venue match when multiple active Venues share a name or alias', async () => {
+    findMock.mockResolvedValueOnce([
+      VENUE,
+      { ...SECOND_VENUE, aliases: ['Sala Apolo'] },
+    ]);
+
+    await expect(
+      service.findUniqueActiveVenueByName({
+        localityId: LOCALITY_ID,
+        name: 'Sala Apolo',
+      }),
+    ).resolves.toBeNull();
+  });
+
+  it('should propagate a Venue catalog failure instead of treating it as no match', async () => {
+    const failure = new Error('Venue catalog unavailable');
+    findMock.mockRejectedValueOnce(failure);
+
+    await expect(
+      service.findUniqueActiveVenueByName({
+        localityId: LOCALITY_ID,
+        name: 'Sala Apolo',
+      }),
+    ).rejects.toBe(failure);
   });
 
   it('should reject a Venue for an unknown Locality', async () => {

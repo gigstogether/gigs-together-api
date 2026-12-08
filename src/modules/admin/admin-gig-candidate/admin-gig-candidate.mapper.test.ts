@@ -309,6 +309,11 @@ describe('mapV1AdminGigCandidateLookupResponse', () => {
           country: 'ES',
           venue: 'Razzmatazz',
         },
+        locationMatch: {
+          countryIso: 'ES',
+          localityId: '507f1f77bcf86cd799439011',
+          venueId: '507f1f77bcf86cd799439012',
+        },
       }),
     ).toEqual({
       gigDraft: {
@@ -321,6 +326,31 @@ describe('mapV1AdminGigCandidateLookupResponse', () => {
         country: 'ES',
         venue: 'Razzmatazz',
       },
+      locationMatch: {
+        countryIso: 'ES',
+        localityId: '507f1f77bcf86cd799439011',
+        venueId: '507f1f77bcf86cd799439012',
+      },
+    });
+  });
+
+  it('should preserve a missing catalog match when the AI found a gig', () => {
+    expect(
+      mapV1AdminGigCandidateLookupResponse({
+        gigDraft: { title: 'Band', date: '2026-09-20', ticketsUrl: '' },
+        locationHint: { locality: 'Unknown', country: 'ES', venue: 'Unknown' },
+        locationMatch: null,
+      }),
+    ).toEqual({
+      gigDraft: { title: 'Band', date: '2026-09-20', ticketsUrl: '' },
+      locationHint: { locality: 'Unknown', country: 'ES', venue: 'Unknown' },
+      locationMatch: null,
+    });
+  });
+
+  it('should return an empty gig draft when the AI found no gig', () => {
+    expect(mapV1AdminGigCandidateLookupResponse(null)).toEqual({
+      gigDraft: null,
     });
   });
 });
