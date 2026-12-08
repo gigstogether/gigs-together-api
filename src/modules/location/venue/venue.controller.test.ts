@@ -47,24 +47,27 @@ describe('VenueController', () => {
     expect(Reflect.getMetadata(PATH_METADATA, VenueController)).toBe('venues');
   });
 
-  it('should return active Venue options with qualified Locality data', async () => {
-    getActiveVenueCatalogMock.mockResolvedValue({
-      locality: LOCALITY,
-      venues: [VENUE],
-    });
+  it.each([{ aliases: [] }, { aliases: ['Main Festival Grounds'] }])(
+    'should return active venue options with aliases $aliases and qualified locality data',
+    async ({ aliases }) => {
+      getActiveVenueCatalogMock.mockResolvedValue({
+        locality: LOCALITY,
+        venues: [{ ...VENUE, aliases }],
+      });
 
-    await expect(
-      controller.getVenuesV1({ localityId: LOCALITY_ID }),
-    ).resolves.toEqual({
-      locality: {
-        id: LOCALITY_ID,
-        countryIso: 'ES',
-        name: 'San Pedro',
-        qualifier: 'Albacete province',
-        timeZone: 'Europe/Madrid',
-      },
-      venues: [{ id: VENUE.id, name: 'Festival Grounds' }],
-    });
-    expect(getActiveVenueCatalogMock).toHaveBeenCalledWith(LOCALITY_ID);
-  });
+      await expect(
+        controller.getVenuesV1({ localityId: LOCALITY_ID }),
+      ).resolves.toEqual({
+        locality: {
+          id: LOCALITY_ID,
+          countryIso: 'ES',
+          name: 'San Pedro',
+          qualifier: 'Albacete province',
+          timeZone: 'Europe/Madrid',
+        },
+        venues: [{ id: VENUE.id, name: 'Festival Grounds', aliases }],
+      });
+      expect(getActiveVenueCatalogMock).toHaveBeenCalledWith(LOCALITY_ID);
+    },
+  );
 });
