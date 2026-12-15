@@ -36,7 +36,7 @@ export class GigCandidateApprovalValidationError extends Error {
   issues: GigCandidateApprovalIssue[];
 
   constructor(issues: GigCandidateApprovalIssue[]) {
-    super('GigCandidate gigDraft is incomplete or invalid.');
+    super('GigCandidate is incomplete or invalid for approval.');
     this.name = GigCandidateApprovalValidationError.name;
     this.issues = issues;
   }
