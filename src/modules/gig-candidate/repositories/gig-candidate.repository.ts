@@ -20,6 +20,7 @@ export interface CreateGigCandidateParams {
   status: GigCandidateStatus.New | GigCandidateStatus.Reviewing;
   source: GigCandidateSource;
   localityId?: string;
+  suggestedVenueNames?: string[];
   gigDraft: GigCandidateGigDraft;
 }
 

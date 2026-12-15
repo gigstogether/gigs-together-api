@@ -57,6 +57,13 @@ import { GigCandidateFeedbackService } from './gig-candidate-feedback.service';
 import { GigCandidatePosterService } from './gig-candidate-poster/gig-candidate-poster.service';
 import type { PrepareGigCandidateGigDraftPosterParams } from './gig-candidate-poster/gig-candidate-poster.service';
 import { isGigCandidateSourceMessengerUser } from './gig-candidate-source.guards';
+import {
+  GIG_CANDIDATE_VENUE_MAX_COUNT,
+  isValidSuggestedVenueNames,
+} from './gig-candidate-venue-suggestions';
+import { VENUE_NAME_MAX_LENGTH } from '@modules/location/venue/venue.constants';
+import { normalizeVenueName } from '@modules/location/venue/venue.validators';
+import { toGeographicSearchKey } from '@modules/location/geographic-name.validators';
 
 export interface FindGigCandidatesParams {
   status: GigCandidateStatus;
@@ -155,6 +162,7 @@ export interface PublicGigCandidateInput {
   communityId: string;
   localityId: string;
   venueIds?: string[];
+  suggestedVenueNames?: string[];
   title: string;
   date?: string;
   endDate?: string;
@@ -188,6 +196,7 @@ interface ParsedCreateGigCandidateFields {
   communityId: string;
   localityId: string;
   venueIds?: string[];
+  suggestedVenueNames?: string[];
   title: string;
   date?: string;
   endDate?: string;
@@ -858,6 +867,20 @@ export class GigCandidateService {
       }
       locality = venueSelection.locality;
       gigDraft.venueIds = gig.venueIds;
+      const selectedNameKeys = new Set(
+        venueSelection.venues.flatMap((venue) =>
+          [venue.name, ...venue.aliases].map(toGeographicSearchKey),
+        ),
+      );
+      if (
+        gig.suggestedVenueNames?.some((name) =>
+          selectedNameKeys.has(toGeographicSearchKey(name)),
+        )
+      ) {
+        throw new BadRequestException(
+          'suggestedVenueNames must not duplicate selected Venues',
+        );
+      }
     }
 
     const preparedPoster =
@@ -885,6 +908,10 @@ export class GigCandidateService {
     };
     if (localityId !== undefined) {
       createParams.localityId = localityId;
+    }
+
+    if (gig.suggestedVenueNames !== undefined) {
+      createParams.suggestedVenueNames = gig.suggestedVenueNames;
     }
 
     const gigCandidate =
@@ -984,6 +1011,20 @@ export class GigCandidateService {
     const communityId = this.requireMongoId(raw.communityId, 'communityId');
     const localityId = this.requireMongoId(raw.localityId, 'localityId');
     const venueIds = this.optionalMongoIdArray(raw.venueIds, 'venueIds');
+    const suggestedVenueNames = this.parseSuggestedVenueNames(
+      raw.suggestedVenueNames,
+    );
+    if (
+      (venueIds?.length ?? 0) + (suggestedVenueNames?.length ?? 0) >
+      GIG_CANDIDATE_VENUE_MAX_COUNT
+    ) {
+      throw new BadRequestException(
+        `venueIds and suggestedVenueNames must contain at most ${GIG_CANDIDATE_VENUE_MAX_COUNT} Venues in total`,
+      );
+    }
+    if (venueIds !== undefined && new Set(venueIds).size !== venueIds.length) {
+      throw new BadRequestException('venueIds must not contain duplicates');
+    }
     const title = this.requireNonEmptyString(raw.title, 'title');
     if (title.length > GIG_TITLE_MAX_LENGTH) {
       throw new BadRequestException(
@@ -1036,6 +1077,9 @@ export class GigCandidateService {
     if (venueIds !== undefined) {
       parsed.venueIds = venueIds;
     }
+    if (suggestedVenueNames !== undefined) {
+      parsed.suggestedVenueNames = suggestedVenueNames;
+    }
     if (endDate !== undefined) {
       parsed.endDate = endDate;
     }
@@ -1047,6 +1091,30 @@ export class GigCandidateService {
     }
 
     return parsed;
+  }
+
+  private parseSuggestedVenueNames(value: unknown): string[] | undefined {
+    if (value === undefined) return undefined;
+    if (!Array.isArray(value)) {
+      throw new BadRequestException(
+        'suggestedVenueNames must be an array of strings',
+      );
+    }
+    if (value.length === 0) return undefined;
+    const names = value.map((name: unknown, index) => {
+      if (typeof name !== 'string') {
+        throw new BadRequestException(
+          `suggestedVenueNames[${index}] must be a string`,
+        );
+      }
+      return normalizeVenueName(name);
+    });
+    if (!isValidSuggestedVenueNames(names)) {
+      throw new BadRequestException(
+        `suggestedVenueNames must contain at most ${GIG_CANDIDATE_VENUE_MAX_COUNT} unique non-empty Venue names of at most ${VENUE_NAME_MAX_LENGTH} characters`,
+      );
+    }
+    return names;
   }
 
   private requireMongoId(value: unknown, field: string): string {

@@ -709,6 +709,154 @@ describe('GigCandidateService', () => {
   describe('createPublicGigCandidate', () => {
     it.each([
       {
+        venueIds: undefined,
+        suggestedVenueNames: [' Sala Nueva '],
+        expectedNames: ['Sala Nueva'],
+      },
+      {
+        venueIds: ['507f1f77bcf86cd799439013'],
+        suggestedVenueNames: ['Sala Nueva'],
+        expectedNames: ['Sala Nueva'],
+      },
+      {
+        venueIds: undefined,
+        suggestedVenueNames: [],
+        expectedNames: undefined,
+      },
+    ])(
+      'should store only the supplied suggestions when venues are $venueIds and names are $suggestedVenueNames',
+      async ({ venueIds, suggestedVenueNames, expectedNames }) => {
+        const created = buildGigCandidate({
+          localityId: '507f1f77bcf86cd799439012',
+          gigDraft: {
+            communityIds: ['507f1f77bcf86cd799439011'],
+            title: 'Band',
+          },
+        });
+        gigCandidateRepositoryMock.createId.mockReturnValue(created.id);
+        gigCandidateRepositoryMock.createGigCandidate.mockResolvedValue(
+          created,
+        );
+        telegramServiceMock.sendGigCandidateIntakePost.mockResolvedValue(
+          undefined,
+        );
+
+        await service.createPublicGigCandidate({
+          gig: {
+            communityId: '507f1f77bcf86cd799439011',
+            localityId: '507f1f77bcf86cd799439012',
+            venueIds,
+            suggestedVenueNames,
+            title: 'Band',
+          },
+          user: {
+            userId: '507f1f77bcf86cd799439088',
+            tgUser: { id: 1, first_name: 'A' },
+            isAdmin: false,
+          },
+        });
+
+        const params =
+          gigCandidateRepositoryMock.createGigCandidate.mock.calls[0]?.[0];
+        if (expectedNames === undefined)
+          expect(params).not.toHaveProperty('suggestedVenueNames');
+        else
+          expect(params).toMatchObject({ suggestedVenueNames: expectedNames });
+        expect(params.gigDraft).not.toHaveProperty('suggestedVenueNames');
+        if (venueIds === undefined)
+          expect(params.localityId).toBe('507f1f77bcf86cd799439012');
+        else {
+          expect(params).not.toHaveProperty('localityId');
+          expect(params.gigDraft.venueIds).toEqual(venueIds);
+        }
+      },
+    );
+
+    it.each([
+      { names: [''], message: 'unique non-empty' },
+      { names: ['   '], message: 'unique non-empty' },
+      { names: ['Sala', 'sala'], message: 'unique non-empty' },
+      { names: ['A'.repeat(161)], message: '160 characters' },
+      {
+        names: Array.from({ length: 21 }, (_, index) => `Hall ${index}`),
+        message: 'at most 20',
+      },
+    ])(
+      'should reject invalid suggested names when they are $names',
+      async ({ names, message }) => {
+        const result = service.createPublicGigCandidate({
+          gig: {
+            communityId: '507f1f77bcf86cd799439011',
+            localityId: '507f1f77bcf86cd799439012',
+            suggestedVenueNames: names,
+            title: 'Band',
+          },
+          user: {
+            userId: '507f1f77bcf86cd799439088',
+            tgUser: { id: 1, first_name: 'A' },
+            isAdmin: false,
+          },
+        });
+
+        await expect(result).rejects.toBeInstanceOf(BadRequestException);
+        await expect(result).rejects.toThrow(message);
+        expect(
+          gigCandidateRepositoryMock.createGigCandidate,
+        ).not.toHaveBeenCalled();
+      },
+    );
+
+    it('should reject a mixed selection when the combined venue limit is exceeded', async () => {
+      await expect(
+        service.createPublicGigCandidate({
+          gig: {
+            communityId: '507f1f77bcf86cd799439011',
+            localityId: '507f1f77bcf86cd799439012',
+            venueIds: ['507f1f77bcf86cd799439013'],
+            suggestedVenueNames: Array.from(
+              { length: 20 },
+              (_, index) => `Hall ${index}`,
+            ),
+            title: 'Band',
+          },
+          user: {
+            userId: '507f1f77bcf86cd799439088',
+            tgUser: { id: 1, first_name: 'A' },
+            isAdmin: false,
+          },
+        }),
+      ).rejects.toThrow(/at most 20 Venues in total/);
+    });
+
+    it('should reject a suggested alias when it duplicates a selected venue', async () => {
+      venueServiceMock.getActiveVenueSelection.mockResolvedValueOnce({
+        locality: { id: '507f1f77bcf86cd799439012' },
+        venues: [{ name: 'Razzmatazz', aliases: ['The Loft'] }],
+      });
+
+      await expect(
+        service.createPublicGigCandidate({
+          gig: {
+            communityId: '507f1f77bcf86cd799439011',
+            localityId: '507f1f77bcf86cd799439012',
+            venueIds: ['507f1f77bcf86cd799439013'],
+            suggestedVenueNames: ['the loft'],
+            title: 'Band',
+          },
+          user: {
+            userId: '507f1f77bcf86cd799439088',
+            tgUser: { id: 1, first_name: 'A' },
+            isAdmin: false,
+          },
+        }),
+      ).rejects.toThrow(/must not duplicate selected Venues/);
+      expect(
+        gigCandidateRepositoryMock.createGigCandidate,
+      ).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      {
         condition: 'matches the start date',
         endDate: '2026-08-01',
         hasEndDate: false,

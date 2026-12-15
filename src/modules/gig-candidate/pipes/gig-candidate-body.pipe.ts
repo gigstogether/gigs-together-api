@@ -62,6 +62,12 @@ export class GigCandidateBodyPipe implements PipeTransform<
     if (value.venueIds !== undefined) {
       gig.venueIds = this.readOptionalStringArray(value, 'venueIds');
     }
+    if (value.suggestedVenueNames !== undefined) {
+      gig.suggestedVenueNames = this.readOptionalStringArray(
+        value,
+        'suggestedVenueNames',
+      );
+    }
     if (value.endDate !== undefined) {
       gig.endDate = this.readOptionalString(value, 'endDate');
     }

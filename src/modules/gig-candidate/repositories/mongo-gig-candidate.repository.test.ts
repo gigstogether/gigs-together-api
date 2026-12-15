@@ -57,6 +57,39 @@ describe('MongoGigCandidateRepository', () => {
   });
 
   describe('createGigCandidate', () => {
+    it('should persist suggestions outside the draft when the user submits custom venues', async () => {
+      const gigCandidateId = '507f1f77bcf86cd799439099';
+      const source = {
+        type: GigSourceType.User,
+        userId: '507f1f77bcf86cd799439088',
+        origin: { type: GigSourceUserOriginType.Form },
+      } satisfies GigCandidateSourceUser;
+      createMock.mockImplementation((record: Record<string, unknown>) =>
+        Promise.resolve({
+          toObject: () => ({
+            ...record,
+            createdAt: new Date('2026-01-01'),
+            updatedAt: new Date('2026-01-01'),
+          }),
+        }),
+      );
+
+      const gigCandidate = await repository.createGigCandidate({
+        gigCandidateId,
+        source,
+        status: GigCandidateStatus.New,
+        localityId: '507f1f77bcf86cd799439012',
+        gigDraft: { communityIds: ['507f1f77bcf86cd799439011'] },
+        suggestedVenueNames: ['Sala Nueva'],
+      });
+
+      expect(createMock).toHaveBeenCalledWith(
+        expect.objectContaining({ suggestedVenueNames: ['Sala Nueva'] }),
+      );
+      expect(gigCandidate.suggestedVenueNames).toEqual(['Sala Nueva']);
+      expect(gigCandidate.gigDraft).not.toHaveProperty('suggestedVenueNames');
+    });
+
     it('should persist the target shape with immutable source and version zero', async () => {
       const gigCandidateId = '507f1f77bcf86cd799439099';
       const localityId = '507f1f77bcf86cd799439012';

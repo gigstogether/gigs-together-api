@@ -9,6 +9,7 @@ import type { GigCandidateGigDraft } from '@modules/gig/types/gig.types';
 import { GigSourceType } from '../../gig/types/gig-source-type.enum';
 import type { GigCandidateStoredSource } from '../gig-candidate.schema';
 import { GigCandidateStatus } from '../types/gig-candidate-status.enum';
+import { isValidSuggestedVenueNames } from '../gig-candidate-venue-suggestions';
 import { GigSourceUserOriginType } from '../../gig/types/gig-source-user-origin-type.enum';
 import { isGigCandidateSourceMessengerUser } from '../gig-candidate-source.guards';
 import type {
@@ -63,6 +64,7 @@ export interface GigCandidateLeanDocument {
   _id: MongoId;
   source: GigCandidateLeanSource;
   localityId?: MongoId;
+  suggestedVenueNames?: unknown;
   gigDraft: Omit<GigCandidateGigDraft, 'communityIds' | 'venueIds'> & {
     communityIds: unknown;
     venueIds?: unknown;
@@ -220,6 +222,12 @@ export class GigCandidateRepositoryMapper {
     };
     if (localityId !== undefined) {
       gigCandidate.localityId = localityId;
+    }
+    if (doc.suggestedVenueNames !== undefined) {
+      if (!isValidSuggestedVenueNames(doc.suggestedVenueNames)) {
+        throw new Error(`GigCandidate ${id} suggestedVenueNames are invalid.`);
+      }
+      gigCandidate.suggestedVenueNames = [...doc.suggestedVenueNames];
     }
     if (gigId !== undefined) {
       gigCandidate.gigId = gigId;
