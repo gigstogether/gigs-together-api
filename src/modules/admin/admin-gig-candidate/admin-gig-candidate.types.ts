@@ -40,6 +40,7 @@ export interface AdminGigCandidateDetails {
   source: GigCandidateSourceForAdminView;
   location?: GigCandidateLocation;
   gigDraft: GigCandidateGigDraft;
+  suggestedVenueNames?: string[];
   version: number;
   posterUrl?: string;
   status: GigCandidateStatus;

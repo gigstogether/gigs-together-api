@@ -68,6 +68,25 @@ describe('mapV1AdminGigCandidatesQuery', () => {
 });
 
 describe('mapV1AdminGigCandidateResponse', () => {
+  it('should expose venue suggestions separately from selected Venues and the gigDraft', () => {
+    const response = mapV1AdminGigCandidateResponse({
+      ...buildGigCandidateDetails(),
+      suggestedVenueNames: ['Sala Nueva'],
+    });
+
+    expect(response.suggestedVenueNames).toEqual(['Sala Nueva']);
+    expect(response.venues).toEqual([
+      { id: '507f1f77bcf86cd799439012', name: 'Razzmatazz' },
+    ]);
+    expect(response.gigDraft).not.toHaveProperty('suggestedVenueNames');
+  });
+
+  it('should omit venue suggestions when none remain', () => {
+    const response = mapV1AdminGigCandidateResponse(buildGigCandidateDetails());
+
+    expect(response).not.toHaveProperty('suggestedVenueNames');
+  });
+
   it('should serialize application dates for the HTTP response', () => {
     expect(
       mapV1AdminGigCandidateResponse({

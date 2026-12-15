@@ -96,6 +96,9 @@ export function mapV1AdminGigCandidateResponse(
   if (gigDraft.venueIds !== undefined) {
     response.gigDraft.venueIds = [...gigDraft.venueIds];
   }
+  if (gigCandidate.suggestedVenueNames !== undefined) {
+    response.suggestedVenueNames = [...gigCandidate.suggestedVenueNames];
+  }
   if (gigCandidate.location !== undefined) {
     const locality: V1AdminGigCandidateLocalityResponseBody = {
       id: gigCandidate.location.locality.id,
