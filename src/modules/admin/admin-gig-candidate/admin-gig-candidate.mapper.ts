@@ -159,6 +159,18 @@ export function mapV1AdminUpdateGigCandidateGigDraftRequest(
   if (params.body.localityId !== undefined) {
     result.localityId = params.body.localityId;
   }
+  if (params.body.venueSuggestionReplacements !== undefined) {
+    result.venueSuggestionReplacements =
+      params.body.venueSuggestionReplacements.map((replacement) => ({
+        suggestedVenueName: replacement.suggestedVenueName,
+        venueId: replacement.venueId,
+      }));
+  }
+  if (params.body.removedVenueSuggestionNames !== undefined) {
+    result.removedVenueSuggestionNames = [
+      ...params.body.removedVenueSuggestionNames,
+    ];
+  }
   return result;
 }
 

@@ -131,6 +131,16 @@ export class MongoGigCandidateRepository implements GigCandidateRepository {
       gigDraft: GigCandidateRepositoryMapper.toStoredGigDraft(params.gigDraft),
     };
     const unset: Record<string, 1> = {};
+    if (params.suggestedVenueNames !== undefined) {
+      if (params.suggestedVenueNames.length === 0) {
+        unset.suggestedVenueNames = 1;
+      } else {
+        if (!isValidSuggestedVenueNames(params.suggestedVenueNames)) {
+          throw new Error('Invalid GigCandidate suggestedVenueNames');
+        }
+        set.suggestedVenueNames = [...params.suggestedVenueNames];
+      }
+    }
     if (params.localityId === undefined) {
       unset.localityId = 1;
     } else {

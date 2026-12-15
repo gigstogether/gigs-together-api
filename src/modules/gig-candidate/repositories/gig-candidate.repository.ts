@@ -29,6 +29,8 @@ export interface UpdateGigCandidateGigDraftParams {
   expectedVersion: number;
   localityId?: string;
   gigDraft: GigCandidateGigDraft;
+  // Omit to keep suggestions; an empty list removes the stored field.
+  suggestedVenueNames?: string[];
 }
 
 export interface SendGigCandidateToModerationRecordParams {

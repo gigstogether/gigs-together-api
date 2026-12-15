@@ -95,6 +95,11 @@ export interface MessengerGigCandidateImage {
   contentType: SupportedImageContentType;
 }
 
+export interface GigCandidateVenueSuggestionReplacement {
+  suggestedVenueName: string;
+  venueId: string;
+}
+
 export interface UpdateAdminGigCandidateGigDraftParams {
   gigCandidateId: string;
   expectedVersion: number;
@@ -102,6 +107,8 @@ export interface UpdateAdminGigCandidateGigDraftParams {
   gigDraft: GigCandidateGigDraft;
   posterUrl?: string;
   posterFile?: GigPosterFile;
+  venueSuggestionReplacements?: GigCandidateVenueSuggestionReplacement[];
+  removedVenueSuggestionNames?: string[];
 }
 
 export interface LookupGigDetailsParams {
@@ -152,6 +159,7 @@ export interface UpdateGigCandidateGigDraftApplicationParams {
   localityId?: string;
   gigDraft: GigCandidateGigDraft;
   posterFile?: PreparedGigPosterFile;
+  suggestedVenueNames?: string[];
 }
 
 const DATE_YMD_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -534,6 +542,11 @@ export class GigCandidateService {
       params.gigDraft,
       params.localityId,
     );
+    const suggestedVenueNames = this.getRemainingSuggestedVenueNames(
+      currentGigCandidate,
+      gigDraft,
+      params,
+    );
     const posterParams: PrepareGigCandidateGigDraftPosterParams = {
       gigCandidateId: currentGigCandidate.id,
       gigDraft,
@@ -551,13 +564,17 @@ export class GigCandidateService {
     const preparedPoster =
       await this.gigCandidatePosterService.prepareDraftPoster(posterParams);
 
-    return this.updateGigCandidateGigDraft({
+    const updateParams: UpdateGigCandidateGigDraftApplicationParams = {
       gigCandidateId: params.gigCandidateId,
       expectedVersion: params.expectedVersion,
       localityId: location.localityId,
       gigDraft: preparedPoster.gigDraft,
       posterFile: preparedPoster.posterFile,
-    });
+    };
+    if (suggestedVenueNames !== undefined) {
+      updateParams.suggestedVenueNames = suggestedVenueNames;
+    }
+    return this.updateGigCandidateGigDraft(updateParams);
   }
 
   async lookupGigDetails(
@@ -922,6 +939,48 @@ export class GigCandidateService {
       result.posterFile = preparedPoster.posterFile;
     }
     return result;
+  }
+
+  private getRemainingSuggestedVenueNames(
+    gigCandidate: GigCandidate,
+    gigDraft: GigCandidateGigDraft,
+    changes: UpdateAdminGigCandidateGigDraftParams,
+  ): string[] | undefined {
+    const replacements = changes.venueSuggestionReplacements ?? [];
+    const removedNames = changes.removedVenueSuggestionNames ?? [];
+    if (replacements.length === 0 && removedNames.length === 0)
+      return undefined;
+    if (gigCandidate.suggestedVenueNames === undefined) {
+      throw new BadRequestException(
+        'GigCandidate has no pending venue suggestions',
+      );
+    }
+
+    const remaining = new Set(gigCandidate.suggestedVenueNames);
+    for (const replacement of replacements) {
+      if (!remaining.delete(replacement.suggestedVenueName)) {
+        throw new BadRequestException(
+          'venueSuggestionReplacements must reference unique pending suggestions',
+        );
+      }
+      const venueId = this.requireMongoId(
+        replacement.venueId,
+        'venueSuggestionReplacements.venueId',
+      );
+      if (!gigDraft.venueIds?.includes(venueId)) {
+        throw new BadRequestException(
+          'Every replacement Venue must be included in gigDraft.venueIds',
+        );
+      }
+    }
+    for (const name of removedNames) {
+      if (!remaining.delete(name)) {
+        throw new BadRequestException(
+          'removedVenueSuggestionNames must reference unique pending suggestions not being replaced',
+        );
+      }
+    }
+    return [...remaining];
   }
 
   private async getAdminLocationAssignment(
