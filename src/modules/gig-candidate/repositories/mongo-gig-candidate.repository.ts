@@ -5,6 +5,7 @@ import type { Model } from 'mongoose';
 import { Messenger } from '@shared/types/messenger.enum';
 import { PostType } from '@shared/types/post-type.enum';
 import { GigCandidateStatus } from '../types/gig-candidate-status.enum';
+import { isValidSuggestedVenueNames } from '../gig-candidate-venue-suggestions';
 import type { GigCandidate as GigCandidateDomain } from '../types/gig-candidate.types';
 import type {
   AppendGigCandidatePostIfAbsentParams,
@@ -35,6 +36,7 @@ const GIG_CANDIDATE_LEAN_PROJECTION = {
   _id: 1,
   source: 1,
   localityId: 1,
+  suggestedVenueNames: 1,
   gigDraft: 1,
   version: 1,
   status: 1,
@@ -93,6 +95,13 @@ export class MongoGigCandidateRepository implements GigCandidateRepository {
       record.localityId = new Types.ObjectId(params.localityId);
     }
 
+    if (params.suggestedVenueNames !== undefined) {
+      if (!isValidSuggestedVenueNames(params.suggestedVenueNames)) {
+        throw new Error('Invalid GigCandidate suggestedVenueNames');
+      }
+      record.suggestedVenueNames = [...params.suggestedVenueNames];
+    }
+
     const created = await this.gigCandidateModel.create(record);
 
     return GigCandidateRepositoryMapper.toGigCandidate(
@@ -122,6 +131,16 @@ export class MongoGigCandidateRepository implements GigCandidateRepository {
       gigDraft: GigCandidateRepositoryMapper.toStoredGigDraft(params.gigDraft),
     };
     const unset: Record<string, 1> = {};
+    if (params.suggestedVenueNames !== undefined) {
+      if (params.suggestedVenueNames.length === 0) {
+        unset.suggestedVenueNames = 1;
+      } else {
+        if (!isValidSuggestedVenueNames(params.suggestedVenueNames)) {
+          throw new Error('Invalid GigCandidate suggestedVenueNames');
+        }
+        set.suggestedVenueNames = [...params.suggestedVenueNames];
+      }
+    }
     if (params.localityId === undefined) {
       unset.localityId = 1;
     } else {

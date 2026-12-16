@@ -709,6 +709,154 @@ describe('GigCandidateService', () => {
   describe('createPublicGigCandidate', () => {
     it.each([
       {
+        venueIds: undefined,
+        suggestedVenueNames: [' Sala Nueva '],
+        expectedNames: ['Sala Nueva'],
+      },
+      {
+        venueIds: ['507f1f77bcf86cd799439013'],
+        suggestedVenueNames: ['Sala Nueva'],
+        expectedNames: ['Sala Nueva'],
+      },
+      {
+        venueIds: undefined,
+        suggestedVenueNames: [],
+        expectedNames: undefined,
+      },
+    ])(
+      'should store only the supplied suggestions when venues are $venueIds and names are $suggestedVenueNames',
+      async ({ venueIds, suggestedVenueNames, expectedNames }) => {
+        const created = buildGigCandidate({
+          localityId: '507f1f77bcf86cd799439012',
+          gigDraft: {
+            communityIds: ['507f1f77bcf86cd799439011'],
+            title: 'Band',
+          },
+        });
+        gigCandidateRepositoryMock.createId.mockReturnValue(created.id);
+        gigCandidateRepositoryMock.createGigCandidate.mockResolvedValue(
+          created,
+        );
+        telegramServiceMock.sendGigCandidateIntakePost.mockResolvedValue(
+          undefined,
+        );
+
+        await service.createPublicGigCandidate({
+          gig: {
+            communityId: '507f1f77bcf86cd799439011',
+            localityId: '507f1f77bcf86cd799439012',
+            venueIds,
+            suggestedVenueNames,
+            title: 'Band',
+          },
+          user: {
+            userId: '507f1f77bcf86cd799439088',
+            tgUser: { id: 1, first_name: 'A' },
+            isAdmin: false,
+          },
+        });
+
+        const params =
+          gigCandidateRepositoryMock.createGigCandidate.mock.calls[0]?.[0];
+        if (expectedNames === undefined)
+          expect(params).not.toHaveProperty('suggestedVenueNames');
+        else
+          expect(params).toMatchObject({ suggestedVenueNames: expectedNames });
+        expect(params.gigDraft).not.toHaveProperty('suggestedVenueNames');
+        if (venueIds === undefined)
+          expect(params.localityId).toBe('507f1f77bcf86cd799439012');
+        else {
+          expect(params).not.toHaveProperty('localityId');
+          expect(params.gigDraft.venueIds).toEqual(venueIds);
+        }
+      },
+    );
+
+    it.each([
+      { names: [''], message: 'unique non-empty' },
+      { names: ['   '], message: 'unique non-empty' },
+      { names: ['Sala', 'sala'], message: 'unique non-empty' },
+      { names: ['A'.repeat(161)], message: '160 characters' },
+      {
+        names: Array.from({ length: 21 }, (_, index) => `Hall ${index}`),
+        message: 'at most 20',
+      },
+    ])(
+      'should reject invalid suggested names when they are $names',
+      async ({ names, message }) => {
+        const result = service.createPublicGigCandidate({
+          gig: {
+            communityId: '507f1f77bcf86cd799439011',
+            localityId: '507f1f77bcf86cd799439012',
+            suggestedVenueNames: names,
+            title: 'Band',
+          },
+          user: {
+            userId: '507f1f77bcf86cd799439088',
+            tgUser: { id: 1, first_name: 'A' },
+            isAdmin: false,
+          },
+        });
+
+        await expect(result).rejects.toBeInstanceOf(BadRequestException);
+        await expect(result).rejects.toThrow(message);
+        expect(
+          gigCandidateRepositoryMock.createGigCandidate,
+        ).not.toHaveBeenCalled();
+      },
+    );
+
+    it('should reject a mixed selection when the combined venue limit is exceeded', async () => {
+      await expect(
+        service.createPublicGigCandidate({
+          gig: {
+            communityId: '507f1f77bcf86cd799439011',
+            localityId: '507f1f77bcf86cd799439012',
+            venueIds: ['507f1f77bcf86cd799439013'],
+            suggestedVenueNames: Array.from(
+              { length: 20 },
+              (_, index) => `Hall ${index}`,
+            ),
+            title: 'Band',
+          },
+          user: {
+            userId: '507f1f77bcf86cd799439088',
+            tgUser: { id: 1, first_name: 'A' },
+            isAdmin: false,
+          },
+        }),
+      ).rejects.toThrow(/at most 20 Venues in total/);
+    });
+
+    it('should reject a suggested alias when it duplicates a selected venue', async () => {
+      venueServiceMock.getActiveVenueSelection.mockResolvedValueOnce({
+        locality: { id: '507f1f77bcf86cd799439012' },
+        venues: [{ name: 'Razzmatazz', aliases: ['The Loft'] }],
+      });
+
+      await expect(
+        service.createPublicGigCandidate({
+          gig: {
+            communityId: '507f1f77bcf86cd799439011',
+            localityId: '507f1f77bcf86cd799439012',
+            venueIds: ['507f1f77bcf86cd799439013'],
+            suggestedVenueNames: ['the loft'],
+            title: 'Band',
+          },
+          user: {
+            userId: '507f1f77bcf86cd799439088',
+            tgUser: { id: 1, first_name: 'A' },
+            isAdmin: false,
+          },
+        }),
+      ).rejects.toThrow(/must not duplicate selected Venues/);
+      expect(
+        gigCandidateRepositoryMock.createGigCandidate,
+      ).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      {
         condition: 'matches the start date',
         endDate: '2026-08-01',
         hasEndDate: false,
@@ -1951,6 +2099,415 @@ describe('GigCandidateService', () => {
   });
 
   describe('updateAdminGigCandidateGigDraft', () => {
+    const replacementVenueId = '507f1f77bcf86cd799439013';
+    const replacementLocalityId = '507f1f77bcf86cd799439012';
+
+    function arrangeVenueSuggestions(
+      names: string[] | undefined,
+    ): GigCandidate {
+      const gigCandidate = buildGigCandidate({
+        status: GigCandidateStatus.Reviewing,
+        localityId: replacementLocalityId,
+        gigDraft: { title: 'Band' },
+      });
+      if (names !== undefined) gigCandidate.suggestedVenueNames = names;
+      gigCandidateRepositoryMock.findById.mockResolvedValue(gigCandidate);
+      venueServiceMock.getActiveVenueSelection.mockResolvedValue({
+        locality: {
+          id: replacementLocalityId,
+          countryIso: 'ES',
+          name: 'Barcelona',
+          aliases: [],
+          timeZone: 'Europe/Madrid',
+        },
+        venues: [
+          {
+            id: replacementVenueId,
+            localityId: replacementLocalityId,
+            name: 'Sala Apolo',
+            aliases: [],
+            isActive: true,
+          },
+        ],
+      });
+      return gigCandidate;
+    }
+
+    it.each([
+      { names: ['New Hall', 'Other Hall'], remaining: ['Other Hall'] },
+      { names: ['New Hall'], remaining: [] },
+    ])(
+      'should save selected IDs and remaining suggestions together when $names are moderated',
+      async ({ names, remaining }) => {
+        const gigCandidate = arrangeVenueSuggestions(names);
+        const updatedGigCandidate = buildGigCandidate({
+          status: GigCandidateStatus.Reviewing,
+          version: 1,
+          gigDraft: { title: 'Band', venueIds: [replacementVenueId] },
+        });
+        if (remaining.length > 0)
+          updatedGigCandidate.suggestedVenueNames = remaining;
+        gigCandidateRepositoryMock.updateGigCandidateGigDraft.mockResolvedValue(
+          updatedGigCandidate,
+        );
+
+        const result = await service.updateAdminGigCandidateGigDraft({
+          gigCandidateId: gigCandidate.id,
+          expectedVersion: 0,
+          localityId: replacementLocalityId,
+          gigDraft: {
+            communityIds: ['507f1f77bcf86cd799439011'],
+            title: 'Band',
+            venueIds: [replacementVenueId],
+          },
+          venueSuggestionReplacements: [
+            { suggestedVenueName: 'New Hall', venueId: replacementVenueId },
+          ],
+        });
+
+        expect(
+          gigCandidateRepositoryMock.updateGigCandidateGigDraft,
+        ).toHaveBeenCalledWith(
+          expect.objectContaining({
+            expectedVersion: 0,
+            gigDraft: expect.objectContaining({
+              venueIds: [replacementVenueId],
+            }),
+            suggestedVenueNames: remaining,
+          }),
+        );
+        if (remaining.length === 0)
+          expect(result).not.toHaveProperty('suggestedVenueNames');
+        else expect(result.suggestedVenueNames).toEqual(remaining);
+      },
+    );
+
+    it.each([
+      { names: ['New Hall', 'Other Hall'], remaining: ['Other Hall'] },
+      { names: ['New Hall'], remaining: [] },
+    ])(
+      'should remove a pending suggestion without a replacement when the suggestions are $names',
+      async ({ names, remaining }) => {
+        const gigCandidate = arrangeVenueSuggestions(names);
+        const updatedGigCandidate = buildGigCandidate({
+          status: GigCandidateStatus.Reviewing,
+          version: 1,
+        });
+        if (remaining.length > 0)
+          updatedGigCandidate.suggestedVenueNames = remaining;
+        gigCandidateRepositoryMock.updateGigCandidateGigDraft.mockResolvedValue(
+          updatedGigCandidate,
+        );
+
+        const result = await service.updateAdminGigCandidateGigDraft({
+          gigCandidateId: gigCandidate.id,
+          expectedVersion: 0,
+          localityId: replacementLocalityId,
+          gigDraft: { communityIds: ['507f1f77bcf86cd799439011'] },
+          removedVenueSuggestionNames: ['New Hall'],
+        });
+
+        expect(
+          gigCandidateRepositoryMock.updateGigCandidateGigDraft,
+        ).toHaveBeenCalledWith(
+          expect.objectContaining({
+            expectedVersion: 0,
+            suggestedVenueNames: remaining,
+          }),
+        );
+        expect(venueServiceMock.getActiveVenueSelection).not.toHaveBeenCalled();
+        if (remaining.length === 0)
+          expect(result).not.toHaveProperty('suggestedVenueNames');
+        else expect(result.suggestedVenueNames).toEqual(remaining);
+      },
+    );
+
+    it('should save replacements and removals together while preserving other suggestions', async () => {
+      const gigCandidate = arrangeVenueSuggestions([
+        'New Hall',
+        'Old Hall',
+        'Other Hall',
+      ]);
+      gigCandidateRepositoryMock.updateGigCandidateGigDraft.mockResolvedValue(
+        gigCandidate,
+      );
+
+      await service.updateAdminGigCandidateGigDraft({
+        gigCandidateId: gigCandidate.id,
+        expectedVersion: 0,
+        localityId: replacementLocalityId,
+        gigDraft: {
+          communityIds: ['507f1f77bcf86cd799439011'],
+          venueIds: [replacementVenueId],
+        },
+        venueSuggestionReplacements: [
+          { suggestedVenueName: 'New Hall', venueId: replacementVenueId },
+        ],
+        removedVenueSuggestionNames: ['Old Hall'],
+      });
+
+      expect(
+        gigCandidateRepositoryMock.updateGigCandidateGigDraft,
+      ).toHaveBeenCalledWith(
+        expect.objectContaining({
+          gigDraft: expect.objectContaining({ venueIds: [replacementVenueId] }),
+          suggestedVenueNames: ['Other Hall'],
+        }),
+      );
+    });
+
+    it.each([
+      {
+        names: undefined,
+        removed: ['New Hall'],
+        replacements: [],
+        message: 'no pending venue suggestions',
+      },
+      {
+        names: ['New Hall'],
+        removed: ['Unknown Hall'],
+        replacements: [],
+        message: 'unique pending suggestions',
+      },
+      {
+        names: ['New Hall'],
+        removed: ['New Hall', 'New Hall'],
+        replacements: [],
+        message: 'unique pending suggestions',
+      },
+      {
+        names: ['New Hall'],
+        removed: ['New Hall'],
+        replacements: [
+          { suggestedVenueName: 'New Hall', venueId: replacementVenueId },
+        ],
+        message: 'not being replaced',
+      },
+    ])(
+      'should reject removals without writes when they fail with $message',
+      async ({ names, removed, replacements, message }) => {
+        const gigCandidate = arrangeVenueSuggestions(names);
+
+        const result = service.updateAdminGigCandidateGigDraft({
+          gigCandidateId: gigCandidate.id,
+          expectedVersion: 0,
+          localityId: replacementLocalityId,
+          gigDraft: {
+            communityIds: ['507f1f77bcf86cd799439011'],
+            venueIds: [replacementVenueId],
+          },
+          venueSuggestionReplacements: replacements,
+          removedVenueSuggestionNames: removed,
+        });
+
+        await expect(result).rejects.toBeInstanceOf(BadRequestException);
+        await expect(result).rejects.toThrow(message);
+        expect(
+          gigCandidateRepositoryMock.updateGigCandidateGigDraft,
+        ).not.toHaveBeenCalled();
+      },
+    );
+
+    it('should allow approval after the last venue suggestion has been replaced', async () => {
+      const gigCandidate = arrangeVenueSuggestions(['New Hall']);
+      const gigDraft: GigCandidateGigDraft = {
+        communityIds: ['507f1f77bcf86cd799439011'],
+        venueIds: [replacementVenueId],
+        title: 'Band',
+        date: Date.UTC(2026, 8, 1),
+        ticketsUrl: 'https://tickets.example/band',
+        poster: { bucketPath: 'gigs/poster.jpg' },
+      };
+      const updatedGigCandidate = buildGigCandidate({
+        status: GigCandidateStatus.Reviewing,
+        version: 1,
+        gigDraft,
+      });
+      gigCandidateRepositoryMock.updateGigCandidateGigDraft.mockResolvedValue(
+        updatedGigCandidate,
+      );
+      const gig = buildGigApprovalResult({
+        venueIds: [replacementVenueId],
+        title: 'Band',
+        date: Date.UTC(2026, 8, 1),
+      });
+      approvalTransactionMock.findGigCandidateById.mockResolvedValue(
+        updatedGigCandidate,
+      );
+      approvalTransactionMock.createGigId.mockReturnValue(gig.id);
+      approvalTransactionMock.isGigPublicIdTaken.mockResolvedValue(false);
+      approvalTransactionMock.approveGigCandidate.mockResolvedValue(
+        buildGigCandidate({
+          status: GigCandidateStatus.Approved,
+          version: 2,
+          gigDraft,
+          gigId: gig.id,
+          approvedAt: new Date('2026-09-01T10:00:00Z'),
+          approvedByUserId: '507f1f77bcf86cd799439077',
+        }),
+      );
+      approvalTransactionMock.createGig.mockResolvedValue(gig);
+      vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+
+      const updated = await service.updateAdminGigCandidateGigDraft({
+        gigCandidateId: gigCandidate.id,
+        expectedVersion: 0,
+        localityId: replacementLocalityId,
+        gigDraft,
+        venueSuggestionReplacements: [
+          { suggestedVenueName: 'New Hall', venueId: replacementVenueId },
+        ],
+      });
+      const result = await approvalService.approveGigCandidate({
+        gigCandidateId: updated.id,
+        expectedVersion: updated.version,
+        approvedByUserId: '507f1f77bcf86cd799439077',
+      });
+
+      expect(result).toEqual(gig);
+    });
+
+    it('should retain pending suggestions when the admin saves an unrelated draft edit', async () => {
+      const gigCandidate = arrangeVenueSuggestions(['New Hall']);
+      gigCandidateRepositoryMock.updateGigCandidateGigDraft.mockResolvedValue({
+        ...gigCandidate,
+        version: 1,
+      });
+
+      await service.updateAdminGigCandidateGigDraft({
+        gigCandidateId: gigCandidate.id,
+        expectedVersion: 0,
+        localityId: replacementLocalityId,
+        gigDraft: {
+          communityIds: ['507f1f77bcf86cd799439011'],
+          title: 'Edited title',
+        },
+      });
+
+      expect(
+        gigCandidateRepositoryMock.updateGigCandidateGigDraft.mock
+          .calls[0]?.[0],
+      ).not.toHaveProperty('suggestedVenueNames');
+    });
+
+    it.each([
+      {
+        names: undefined,
+        replacements: [
+          { suggestedVenueName: 'New Hall', venueId: replacementVenueId },
+        ],
+        message: 'no pending venue suggestions',
+      },
+      {
+        names: ['New Hall'],
+        replacements: [
+          { suggestedVenueName: 'Unknown', venueId: replacementVenueId },
+        ],
+        message: 'unique pending suggestions',
+      },
+      {
+        names: ['New Hall'],
+        replacements: [
+          { suggestedVenueName: 'New Hall', venueId: replacementVenueId },
+          { suggestedVenueName: 'New Hall', venueId: replacementVenueId },
+        ],
+        message: 'unique pending suggestions',
+      },
+      {
+        names: ['New Hall'],
+        replacements: [
+          {
+            suggestedVenueName: 'New Hall',
+            venueId: '507f1f77bcf86cd799439014',
+          },
+        ],
+        message: 'included in gigDraft.venueIds',
+      },
+    ])(
+      'should reject a replacement without writes when it fails with $message',
+      async ({ names, replacements, message }) => {
+        const gigCandidate = arrangeVenueSuggestions(names);
+
+        const result = service.updateAdminGigCandidateGigDraft({
+          gigCandidateId: gigCandidate.id,
+          expectedVersion: 0,
+          localityId: replacementLocalityId,
+          gigDraft: {
+            communityIds: ['507f1f77bcf86cd799439011'],
+            venueIds: [replacementVenueId],
+          },
+          venueSuggestionReplacements: replacements,
+        });
+
+        await expect(result).rejects.toBeInstanceOf(BadRequestException);
+        await expect(result).rejects.toThrow(message);
+        expect(
+          gigCandidateRepositoryMock.updateGigCandidateGigDraft,
+        ).not.toHaveBeenCalled();
+        expect(gigPosterServiceMock.upload).not.toHaveBeenCalled();
+      },
+    );
+
+    it('should reject a stale replacement before changing the draft or suggestions', async () => {
+      const gigCandidate = arrangeVenueSuggestions(['New Hall']);
+      gigCandidateRepositoryMock.findById.mockResolvedValue({
+        ...gigCandidate,
+        version: 1,
+      });
+
+      const result = service.updateAdminGigCandidateGigDraft({
+        gigCandidateId: gigCandidate.id,
+        expectedVersion: 0,
+        localityId: replacementLocalityId,
+        gigDraft: {
+          communityIds: ['507f1f77bcf86cd799439011'],
+          venueIds: [replacementVenueId],
+        },
+        venueSuggestionReplacements: [
+          { suggestedVenueName: 'New Hall', venueId: replacementVenueId },
+        ],
+      });
+
+      await expect(result).rejects.toMatchObject({
+        name: 'GigCandidateConflictError',
+        reason: 'versionConflict',
+      });
+      expect(
+        gigCandidateRepositoryMock.updateGigCandidateGigDraft,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('should report a concurrent replacement without refreshing Telegram posts when the conditional write fails', async () => {
+      const gigCandidate = arrangeVenueSuggestions(['New Hall']);
+      gigCandidateRepositoryMock.findById
+        .mockReset()
+        .mockResolvedValueOnce(gigCandidate)
+        .mockResolvedValueOnce(gigCandidate)
+        .mockResolvedValueOnce({ ...gigCandidate, version: 1 });
+      gigCandidateRepositoryMock.updateGigCandidateGigDraft.mockResolvedValue(
+        null,
+      );
+
+      const result = service.updateAdminGigCandidateGigDraft({
+        gigCandidateId: gigCandidate.id,
+        expectedVersion: 0,
+        localityId: replacementLocalityId,
+        gigDraft: {
+          communityIds: ['507f1f77bcf86cd799439011'],
+          venueIds: [replacementVenueId],
+        },
+        venueSuggestionReplacements: [
+          { suggestedVenueName: 'New Hall', venueId: replacementVenueId },
+        ],
+      });
+
+      await expect(result).rejects.toMatchObject({
+        name: 'GigCandidateConflictError',
+        reason: 'versionConflict',
+      });
+      expect(telegramServiceMock.editGigCandidatePost).not.toHaveBeenCalled();
+    });
+
     it.each([
       {
         condition: 'matches the start date',

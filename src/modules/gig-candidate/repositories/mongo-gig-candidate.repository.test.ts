@@ -57,6 +57,39 @@ describe('MongoGigCandidateRepository', () => {
   });
 
   describe('createGigCandidate', () => {
+    it('should persist suggestions outside the draft when the user submits custom venues', async () => {
+      const gigCandidateId = '507f1f77bcf86cd799439099';
+      const source = {
+        type: GigSourceType.User,
+        userId: '507f1f77bcf86cd799439088',
+        origin: { type: GigSourceUserOriginType.Form },
+      } satisfies GigCandidateSourceUser;
+      createMock.mockImplementation((record: Record<string, unknown>) =>
+        Promise.resolve({
+          toObject: () => ({
+            ...record,
+            createdAt: new Date('2026-01-01'),
+            updatedAt: new Date('2026-01-01'),
+          }),
+        }),
+      );
+
+      const gigCandidate = await repository.createGigCandidate({
+        gigCandidateId,
+        source,
+        status: GigCandidateStatus.New,
+        localityId: '507f1f77bcf86cd799439012',
+        gigDraft: { communityIds: ['507f1f77bcf86cd799439011'] },
+        suggestedVenueNames: ['Sala Nueva'],
+      });
+
+      expect(createMock).toHaveBeenCalledWith(
+        expect.objectContaining({ suggestedVenueNames: ['Sala Nueva'] }),
+      );
+      expect(gigCandidate.suggestedVenueNames).toEqual(['Sala Nueva']);
+      expect(gigCandidate.gigDraft).not.toHaveProperty('suggestedVenueNames');
+    });
+
     it('should persist the target shape with immutable source and version zero', async () => {
       const gigCandidateId = '507f1f77bcf86cd799439099';
       const localityId = '507f1f77bcf86cd799439012';
@@ -139,6 +172,43 @@ describe('MongoGigCandidateRepository', () => {
   });
 
   describe('updateGigCandidateGigDraft', () => {
+    it.each([{ names: ['Other Hall'] }, { names: [] }])(
+      'should update the draft and suggestions in one versioned write when remaining names are $names',
+      async ({ names }) => {
+        findOneAndUpdateMock.mockReturnValue(updateQueryResult(null));
+        const venueId = '507f1f77bcf86cd799439013';
+
+        await repository.updateGigCandidateGigDraft({
+          gigCandidateId: '507f1f77bcf86cd799439099',
+          expectedVersion: 4,
+          gigDraft: {
+            communityIds: ['507f1f77bcf86cd799439011'],
+            venueIds: [venueId],
+          },
+          suggestedVenueNames: names,
+        });
+
+        const set: Record<string, unknown> = {
+          gigDraft: {
+            communityIds: [new Types.ObjectId('507f1f77bcf86cd799439011')],
+            venueIds: [new Types.ObjectId(venueId)],
+          },
+        };
+        const unset: Record<string, 1> = { localityId: 1 };
+        if (names.length === 0) unset.suggestedVenueNames = 1;
+        else set.suggestedVenueNames = names;
+        expect(findOneAndUpdateMock).toHaveBeenCalledExactlyOnceWith(
+          {
+            _id: new Types.ObjectId('507f1f77bcf86cd799439099'),
+            status: GigCandidateStatus.Reviewing,
+            version: 4,
+          },
+          { $set: set, $unset: unset, $inc: { version: 1 } },
+          { returnDocument: 'after', runValidators: true },
+        );
+      },
+    );
+
     it('should update only Reviewing gigDraft at expected version and increment version', async () => {
       const gigCandidateId = '507f1f77bcf86cd799439099';
       const source = {

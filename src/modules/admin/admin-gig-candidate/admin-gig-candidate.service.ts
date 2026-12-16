@@ -136,6 +136,9 @@ export class AdminGigCandidateService {
     if (location !== undefined) {
       details.location = location;
     }
+    if (gigCandidate.suggestedVenueNames !== undefined) {
+      details.suggestedVenueNames = [...gigCandidate.suggestedVenueNames];
+    }
     return details;
   }
 

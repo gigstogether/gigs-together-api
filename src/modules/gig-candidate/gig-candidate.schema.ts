@@ -8,6 +8,7 @@ import { PostType } from '@shared/types/post-type.enum';
 import { Messenger } from '@shared/types/messenger.enum';
 import { isNonEmptyUniqueObjectIdArray } from '@shared/utils/mongoose-object-id-array';
 import { GigCandidateStatus } from './types/gig-candidate-status.enum';
+import { isValidSuggestedVenueNames } from './gig-candidate-venue-suggestions';
 import type {
   GigCandidateSourceIdentifiedUser,
   GigCandidateSourceMessengerUser,
@@ -106,6 +107,17 @@ export class GigCandidate {
 
   @Prop({ type: Types.ObjectId, required: false, ref: 'Locality' })
   localityId?: Types.ObjectId;
+
+  @Prop({
+    type: [String],
+    required: false,
+    default: undefined,
+    validate: {
+      validator: isValidSuggestedVenueNames,
+      message: 'suggestedVenueNames must contain unique valid Venue names',
+    },
+  })
+  suggestedVenueNames?: string[];
 
   @Prop({ type: GigCandidateGigDraftSchema, required: true })
   gigDraft: GigCandidateGigDraft;

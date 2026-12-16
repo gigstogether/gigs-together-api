@@ -6,6 +6,40 @@ import { GigCandidateBodyPipe } from './gig-candidate-body.pipe';
 describe('GigCandidateBodyPipe', () => {
   const pipe = new GigCandidateBodyPipe();
 
+  it.each(['json', 'multipart'])(
+    'should preserve suggested names when the request uses %s',
+    (format) => {
+      const gig = {
+        communityId: '507f1f77bcf86cd799439011',
+        localityId: '507f1f77bcf86cd799439012',
+        title: 'Band',
+        suggestedVenueNames: ['Sala Nueva'],
+      };
+
+      const result = pipe.transform({
+        gig: format === 'multipart' ? JSON.stringify(gig) : gig,
+      });
+
+      expect(result.gig.suggestedVenueNames).toEqual(['Sala Nueva']);
+    },
+  );
+
+  it.each([null, 'Sala', [1]])(
+    'should reject malformed suggestions when the value is %j',
+    (suggestedVenueNames) => {
+      expect(() =>
+        pipe.transform({
+          gig: {
+            communityId: 'id',
+            localityId: 'id',
+            title: 'Band',
+            suggestedVenueNames,
+          },
+        }),
+      ).toThrow(BadRequestException);
+    },
+  );
+
   it('should parse gig JSON string from multipart body', () => {
     const result = pipe.transform({
       gig: JSON.stringify({

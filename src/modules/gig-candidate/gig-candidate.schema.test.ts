@@ -34,6 +34,41 @@ function createGigCandidateDocument(venueIds?: Types.ObjectId[]) {
 }
 
 describe('GigCandidateSchema', () => {
+  it('should omit suggested names when no venues are suggested', () => {
+    expect(createGigCandidateDocument().toObject()).not.toHaveProperty(
+      'suggestedVenueNames',
+    );
+  });
+
+  it('should store suggestions outside the draft when names are valid', async () => {
+    const document = createGigCandidateDocument();
+    document.suggestedVenueNames = ['Sala Nueva'];
+
+    await expect(document.validate()).resolves.toBeUndefined();
+    expect(document.toObject()).toMatchObject({
+      suggestedVenueNames: ['Sala Nueva'],
+    });
+    expect(document.gigDraft).not.toHaveProperty('suggestedVenueNames');
+  });
+
+  it.each(
+    [[], ['Sala', 'sala'], ['A'.repeat(161)]].map((names) => ({ names })),
+  )(
+    'should reject invalid suggestions when names are $names',
+    async ({ names }) => {
+      const document = createGigCandidateDocument();
+      document.suggestedVenueNames = names;
+
+      await expect(document.validate()).rejects.toMatchObject({
+        errors: {
+          suggestedVenueNames: {
+            message:
+              'suggestedVenueNames must contain unique valid Venue names',
+          },
+        },
+      });
+    },
+  );
   it('should not define legacy location fields in GigCandidate drafts', () => {
     expect(GigCandidateSchema.path('gigDraft.city')).toBeUndefined();
     expect(GigCandidateSchema.path('gigDraft.country')).toBeUndefined();

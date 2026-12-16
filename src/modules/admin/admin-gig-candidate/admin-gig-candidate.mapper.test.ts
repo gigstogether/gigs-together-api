@@ -68,6 +68,25 @@ describe('mapV1AdminGigCandidatesQuery', () => {
 });
 
 describe('mapV1AdminGigCandidateResponse', () => {
+  it('should expose venue suggestions separately from selected Venues and the gigDraft', () => {
+    const response = mapV1AdminGigCandidateResponse({
+      ...buildGigCandidateDetails(),
+      suggestedVenueNames: ['Sala Nueva'],
+    });
+
+    expect(response.suggestedVenueNames).toEqual(['Sala Nueva']);
+    expect(response.venues).toEqual([
+      { id: '507f1f77bcf86cd799439012', name: 'Razzmatazz' },
+    ]);
+    expect(response.gigDraft).not.toHaveProperty('suggestedVenueNames');
+  });
+
+  it('should omit venue suggestions when none remain', () => {
+    const response = mapV1AdminGigCandidateResponse(buildGigCandidateDetails());
+
+    expect(response).not.toHaveProperty('suggestedVenueNames');
+  });
+
   it('should serialize application dates for the HTTP response', () => {
     expect(
       mapV1AdminGigCandidateResponse({
@@ -269,6 +288,27 @@ describe('mapV1AdminCreateGigCandidateRequest', () => {
 });
 
 describe('mapV1AdminUpdateGigCandidateGigDraftRequest', () => {
+  it('should map venue suggestion changes outside the gigDraft', () => {
+    const replacements = [
+      { suggestedVenueName: 'New Hall', venueId: '507f1f77bcf86cd799439013' },
+    ];
+
+    const result = mapV1AdminUpdateGigCandidateGigDraftRequest({
+      gigCandidateId: '507f1f77bcf86cd799439099',
+      body: {
+        expectedVersion: 1,
+        gigDraft: { communityIds: [] },
+        venueSuggestionReplacements: replacements,
+        removedVenueSuggestionNames: ['Old Hall'],
+      },
+    });
+
+    expect(result.venueSuggestionReplacements).toEqual(replacements);
+    expect(result.removedVenueSuggestionNames).toEqual(['Old Hall']);
+    expect(result.gigDraft).not.toHaveProperty('removedVenueSuggestionNames');
+    expect(result.gigDraft).not.toHaveProperty('venueSuggestionReplacements');
+  });
+
   it('should preserve expectedVersion and map only gigDraft fields', () => {
     expect(
       mapV1AdminUpdateGigCandidateGigDraftRequest({
