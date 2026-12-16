@@ -27,6 +27,7 @@ import { GIG_CANDIDATE_APPROVAL_REPOSITORY } from './repositories/gig-candidate-
 import type { GigApprovalResult } from './repositories/gig-candidate-approval.repository';
 import type { GigCandidate } from '../types/gig-candidate.types';
 import { GigCandidateApprovalService } from './gig-candidate-approval.service';
+import { GigCandidateApprovalValidationError } from './gig-candidate-approval';
 
 describe('GigCandidateApprovalService', () => {
   const approvalTransactionMock = {
@@ -199,6 +200,30 @@ describe('GigCandidateApprovalService', () => {
     vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
   }
 
+  function buildReviewingGigCandidate(): GigCandidate {
+    return {
+      id: 'gig-candidate-id',
+      status: GigCandidateStatus.Reviewing,
+      version: 1,
+      source: {
+        type: GigSourceType.User,
+        userId: 'user-id',
+        origin: { type: GigSourceUserOriginType.Admin },
+      },
+      gigDraft: {
+        communityIds: ['507f1f77bcf86cd799439011'],
+        venueIds: ['507f1f77bcf86cd799439012'],
+        title: 'Radiohead',
+        date: Date.parse('2026-10-30T20:00:00.000Z'),
+        ticketsUrl: 'https://example.com/tickets',
+        poster: { bucketPath: 'posters/radiohead.jpg' },
+      },
+      posts: [],
+      createdAt: new Date('2026-10-29T12:00:00.000Z'),
+      updatedAt: new Date('2026-10-30T12:00:00.000Z'),
+    };
+  }
+
   it('should build the Calendar event from the validated Venue selection', async () => {
     gigCandidateApprovalRepositoryMock.withTransaction.mockResolvedValueOnce({
       gig: approvedGig,
@@ -259,28 +284,65 @@ describe('GigCandidateApprovalService', () => {
     expect(approvalTransactionMock.createGigId).not.toHaveBeenCalled();
   });
 
-  it('should persist the selected Venue IDs when approving a candidate', async () => {
-    const reviewingGigCandidate: GigCandidate = {
-      id: 'gig-candidate-id',
-      status: GigCandidateStatus.Reviewing,
-      version: 1,
-      source: {
-        type: GigSourceType.User,
-        userId: 'user-id',
-        origin: { type: GigSourceUserOriginType.Admin },
-      },
-      gigDraft: {
-        communityIds: ['507f1f77bcf86cd799439011'],
-        venueIds: ['507f1f77bcf86cd799439012'],
-        title: 'Radiohead',
-        date: Date.parse('2026-10-30T20:00:00.000Z'),
-        ticketsUrl: 'https://example.com/tickets',
-        poster: { bucketPath: 'posters/radiohead.jpg' },
-      },
-      posts: [],
-      createdAt: new Date('2026-10-29T12:00:00.000Z'),
-      updatedAt: new Date('2026-10-30T12:00:00.000Z'),
+  it('should reject approval without writes when selected Venues coexist with unprocessed suggestions', async () => {
+    const gigCandidate = buildReviewingGigCandidate();
+    gigCandidate.suggestedVenueNames = ['Sala Nueva'];
+    approvalTransactionMock.findGigCandidateById.mockResolvedValue(
+      gigCandidate,
+    );
+    approvalTransactionMock.createGigId.mockReturnValue(approvedGig.id);
+    approvalTransactionMock.approveGigCandidate.mockResolvedValue(
+      approvedGigCandidate,
+    );
+    approvalTransactionMock.createGig.mockResolvedValue(approvedGig);
+
+    const result = service.approveGigCandidate({
+      gigCandidateId: gigCandidate.id,
+      expectedVersion: gigCandidate.version,
+      approvedByUserId: 'admin-user-id',
+    });
+
+    await expect(result).rejects.toBeInstanceOf(
+      GigCandidateApprovalValidationError,
+    );
+    await expect(result).rejects.toMatchObject({
+      issues: [
+        {
+          field: 'suggestedVenueNames',
+          code: 'invalid',
+          message: 'Select or create the suggested Venues before approval.',
+        },
+      ],
+    });
+    expect(approvalTransactionMock.approveGigCandidate).not.toHaveBeenCalled();
+    expect(approvalTransactionMock.createGig).not.toHaveBeenCalled();
+    expect(calendarAddEventMock).not.toHaveBeenCalled();
+    expect(sendFeedbackBestEffortMock).not.toHaveBeenCalled();
+  });
+
+  it('should return the existing Gig when an already approved GigCandidate still has suggestions', async () => {
+    const gigCandidate: GigCandidate = {
+      ...approvedGigCandidate,
+      suggestedVenueNames: ['Sala Nueva'],
     };
+    approvalTransactionMock.findGigCandidateById.mockResolvedValue(
+      gigCandidate,
+    );
+    approvalTransactionMock.findGigById.mockResolvedValue(approvedGig);
+
+    const result = await service.approveGigCandidate({
+      gigCandidateId: gigCandidate.id,
+      expectedVersion: gigCandidate.version,
+      approvedByUserId: 'admin-user-id',
+    });
+
+    expect(result).toBe(approvedGig);
+    expect(approvalTransactionMock.approveGigCandidate).not.toHaveBeenCalled();
+    expect(approvalTransactionMock.createGig).not.toHaveBeenCalled();
+  });
+
+  it('should persist the selected Venue IDs when approving a candidate', async () => {
+    const reviewingGigCandidate = buildReviewingGigCandidate();
     approvalTransactionMock.findGigCandidateById.mockResolvedValue(
       reviewingGigCandidate,
     );

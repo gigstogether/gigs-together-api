@@ -563,6 +563,133 @@ describe('TelegramComposerService', () => {
   });
 
   describe('TelegramGigCandidateComposerService', () => {
+    function buildGigCandidateWithVenueSuggestions(
+      names: string[],
+    ): GigCandidate {
+      return {
+        id: '507f1f77bcf86cd799439099',
+        source: {
+          type: GigSourceType.User,
+          userId: '66a000000000000000000000042',
+          origin: { type: GigSourceUserOriginType.Form },
+        },
+        gigDraft: {
+          communityIds: ['507f1f77bcf86cd799439011'],
+          venueIds: ['507f1f77bcf86cd799439012'],
+          title: 'Band',
+          poster: { bucketPath: 'gigs/poster' },
+        },
+        suggestedVenueNames: names,
+        version: 0,
+        status: GigCandidateStatus.Reviewing,
+        posts: [],
+        createdAt: new Date('2026-12-01T10:00:00Z'),
+        updatedAt: new Date('2026-12-01T10:00:00Z'),
+      };
+    }
+
+    it.each(['intake', 'moderation'])(
+      'should distinguish escaped venue suggestions from selected Venues in the %s post',
+      (postType) => {
+        mockBucket.getPublicFileUrl.mockReturnValue(
+          'https://cdn.example/poster.jpg',
+        );
+        const gigCandidate = buildGigCandidateWithVenueSuggestions([
+          '<b>Sala & Nueva</b>',
+        ]);
+        const location = {
+          locality: {
+            id: '507f1f77bcf86cd799439013',
+            countryIso: 'ES',
+            name: 'Barcelona',
+            aliases: [],
+            timeZone: 'Europe/Madrid',
+          },
+          venues: [
+            {
+              id: '507f1f77bcf86cd799439012',
+              localityId: '507f1f77bcf86cd799439013',
+              name: 'Razzmatazz',
+              aliases: [],
+              isActive: true,
+            },
+          ],
+        };
+
+        const payload =
+          postType === 'intake'
+            ? gigCandidateComposer.composeIntakePost(gigCandidate, location)
+            : gigCandidateComposer.composeModerationPost(
+                gigCandidate,
+                location,
+              );
+        const text = 'text' in payload ? payload.text : payload.caption;
+
+        expect(text).toContain(
+          '📍 Razzmatazz, <i>&lt;b&gt;Sala &amp; Nueva&lt;/b&gt;</i> · Barcelona',
+        );
+        expect(text).not.toContain('approval blocked');
+        expect(text).not.toContain('Suggested venues');
+        expect(text).not.toContain('<b>Sala & Nueva</b>');
+      },
+    );
+
+    it('should show venue suggestions in the location line when no catalog location is available', () => {
+      mockBucket.getPublicFileUrl.mockReturnValue(
+        'https://cdn.example/poster.jpg',
+      );
+      const gigCandidate = buildGigCandidateWithVenueSuggestions([
+        'Sala Nueva',
+      ]);
+
+      const payload = gigCandidateComposer.composeModerationPost(gigCandidate);
+
+      expect(payload.caption).toContain('📍 <i>Sala Nueva</i>');
+    });
+
+    it('should retain suggested venues beside the original message in a messenger Intake post', () => {
+      const gigCandidate = buildGigCandidateWithVenueSuggestions([
+        'Sala Nueva',
+      ]);
+      gigCandidate.source = {
+        type: GigSourceType.User,
+        origin: {
+          type: GigSourceUserOriginType.Messenger,
+          messenger: Messenger.Telegram,
+          message: { chatId: -1001, messageId: 1 },
+        },
+        originalText: 'Band at a new venue',
+      };
+
+      const payload = gigCandidateComposer.composeIntakePost(gigCandidate);
+      const text = 'text' in payload ? payload.text : payload.caption;
+
+      expect(text).toContain('Original message:\nBand at a new venue');
+      expect(text).toContain('📍 <i>Sala Nueva</i>');
+    });
+
+    it('should shorten long venue suggestions without breaking HTML entities or the admin link', () => {
+      mockBucket.getPublicFileUrl.mockReturnValue(
+        'https://cdn.example/poster.jpg',
+      );
+      const gigCandidate = buildGigCandidateWithVenueSuggestions(
+        Array.from(
+          { length: 20 },
+          (_, index) => `${index} ${'<&😀>'.repeat(22)}`,
+        ),
+      );
+
+      const payload = gigCandidateComposer.composeModerationPost(gigCandidate);
+      const caption = payload.caption;
+      if (caption === undefined)
+        throw new Error('Expected a moderation caption');
+
+      expect(caption.length).toBeLessThanOrEqual(1_024);
+      expect(caption).toContain('…</i>');
+      expect(caption).not.toMatch(/&(?!amp;|lt;|gt;)/);
+      expect(caption).toContain('Open gig candidate in admin</a>');
+    });
+
     it('should compose Intake with Send to moderation and Reject actions', () => {
       mockBucket.getPublicFileUrl.mockReturnValue('https://cdn.example/ug.jpg');
 

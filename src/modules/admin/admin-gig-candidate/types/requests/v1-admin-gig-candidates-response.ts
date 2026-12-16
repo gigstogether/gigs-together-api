@@ -92,6 +92,7 @@ export interface V1AdminGigCandidateResponseBody {
   source: V1AdminGigCandidateSourceResponseBody;
   locality?: V1AdminGigCandidateLocalityResponseBody;
   venues?: V1AdminGigCandidateVenueResponseBody[];
+  suggestedVenueNames?: string[];
   gigDraft: V1AdminGigCandidateGigDraftResponseBody;
   status: GigCandidateStatus;
   version: number;

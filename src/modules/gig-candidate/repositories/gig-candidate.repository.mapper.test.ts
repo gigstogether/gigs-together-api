@@ -42,6 +42,30 @@ const completeGigDraft = {
 };
 
 describe('GigCandidateRepositoryMapper', () => {
+  it('should preserve suggestions when reading a stored gig candidate', () => {
+    const gigCandidate = GigCandidateRepositoryMapper.toGigCandidate(
+      buildTargetDocument({ suggestedVenueNames: ['Sala Nueva'] }),
+    );
+
+    expect(gigCandidate.suggestedVenueNames).toEqual(['Sala Nueva']);
+  });
+
+  it('should omit suggestions when the stored field is absent', () => {
+    expect(
+      GigCandidateRepositoryMapper.toGigCandidate(buildTargetDocument()),
+    ).not.toHaveProperty('suggestedVenueNames');
+  });
+
+  it.each([null, [], ['Sala', 'sala'], [1]])(
+    'should throw when stored suggestions are malformed: %j',
+    (suggestedVenueNames) => {
+      expect(() =>
+        GigCandidateRepositoryMapper.toGigCandidate(
+          buildTargetDocument({ suggestedVenueNames }),
+        ),
+      ).toThrow(/suggestedVenueNames are invalid/);
+    },
+  );
   describe('toStoredGigDraft', () => {
     it('should map Community identifiers to ObjectIds', () => {
       expect(

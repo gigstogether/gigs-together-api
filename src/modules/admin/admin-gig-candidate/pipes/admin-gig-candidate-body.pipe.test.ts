@@ -88,6 +88,87 @@ describe('AdminGigCandidateCreateBodyPipe', () => {
 });
 
 describe('AdminGigCandidateGigDraftUpdateBodyPipe', () => {
+  it.each(['json', 'multipart'])(
+    'should parse explicit venue suggestion changes when the request uses %s',
+    (format) => {
+      const pipe = new AdminGigCandidateGigDraftUpdateBodyPipe();
+      const replacements = [
+        { suggestedVenueName: 'New Hall', venueId: '507f1f77bcf86cd799439013' },
+      ];
+
+      const result = pipe.transform({
+        expectedVersion: 1,
+        gigDraft: { communityIds: [] },
+        venueSuggestionReplacements:
+          format === 'json' ? replacements : JSON.stringify(replacements),
+        removedVenueSuggestionNames:
+          format === 'json' ? ['Old Hall'] : '["Old Hall"]',
+      });
+
+      expect(result.venueSuggestionReplacements).toEqual(replacements);
+      expect(result.removedVenueSuggestionNames).toEqual(['Old Hall']);
+    },
+  );
+
+  it.each([
+    null,
+    {},
+    '[',
+    [{}],
+    [{ suggestedVenueName: 'New Hall', venueId: 1 }],
+    [{ suggestedVenueName: 'New Hall', venueId: 'id', unexpected: true }],
+  ])(
+    'should reject malformed venue replacements when they are %j',
+    (venueSuggestionReplacements) => {
+      const pipe = new AdminGigCandidateGigDraftUpdateBodyPipe();
+
+      expect(() =>
+        pipe.transform({
+          expectedVersion: 1,
+          gigDraft: { communityIds: [] },
+          venueSuggestionReplacements,
+        }),
+      ).toThrowError(
+        expect.objectContaining({
+          name: BadRequestException.name,
+          message: expect.stringMatching(
+            /venueSuggestionReplacements|replacement|venueId/,
+          ),
+        }),
+      );
+    },
+  );
+
+  it.each(
+    [
+      null,
+      {},
+      '[',
+      [null],
+      [''],
+      ['   '],
+      Array.from({ length: 21 }, () => 'Hall'),
+    ].map((value) => ({ value })),
+  )(
+    'should reject malformed removed venue suggestion names when they are %j',
+    ({ value }) => {
+      const pipe = new AdminGigCandidateGigDraftUpdateBodyPipe();
+
+      expect(() =>
+        pipe.transform({
+          expectedVersion: 1,
+          gigDraft: { communityIds: [] },
+          removedVenueSuggestionNames: value,
+        }),
+      ).toThrowError(
+        expect.objectContaining({
+          name: BadRequestException.name,
+          message: expect.stringContaining('removedVenueSuggestionNames'),
+        }),
+      );
+    },
+  );
+
   it('should parse multipart expectedVersion and gigDraft', () => {
     const pipe = new AdminGigCandidateGigDraftUpdateBodyPipe();
 

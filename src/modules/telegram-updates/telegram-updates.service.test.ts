@@ -1368,7 +1368,7 @@ describe('TelegramUpdatesService', () => {
       expect(warnSpy).not.toHaveBeenCalled();
       expect(mockTelegramBotClient.answerCallbackQuery).toHaveBeenCalledWith({
         callback_query_id: 'callback-gigCandidate-invalid-draft',
-        text: 'Failed: GigCandidate gigDraft is incomplete or invalid.',
+        text: 'Failed: GigCandidate is incomplete or invalid for approval.',
         show_alert: true,
       });
     });
