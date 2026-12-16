@@ -111,8 +111,8 @@ describe('AdminGigCandidateService', () => {
   });
 
   describe('getList', () => {
-    it('should return resolved GigCandidates for the requested status and sorting', async () => {
-      const record = buildGigCandidate();
+    it('should return GigCandidates with venue suggestions for the requested status and sorting', async () => {
+      const record = buildGigCandidate({ suggestedVenueNames: ['Sala Nueva'] });
       gigCandidateServiceMock.findMany.mockResolvedValue([record]);
       gigServiceMock.resolveGigPosterPublicUrl.mockReturnValue(
         'https://cdn.example/poster.jpg',
@@ -134,6 +134,7 @@ describe('AdminGigCandidateService', () => {
             telegramUsername: 'test_user',
           }),
           gigDraft: record.gigDraft,
+          suggestedVenueNames: ['Sala Nueva'],
           posterUrl: 'https://cdn.example/poster.jpg',
           createdAt: record.createdAt,
         }),

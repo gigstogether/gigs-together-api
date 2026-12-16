@@ -13,10 +13,17 @@ export interface V1AdminCreateGigCandidateRequestBody {
   gigDraft: V1AdminGigCandidateGigDraftRequestBody;
 }
 
+export interface V1AdminVenueSuggestionReplacementRequestBody {
+  suggestedVenueName: string;
+  venueId: string;
+}
+
 export interface V1AdminUpdateGigCandidateGigDraftRequestBody {
   expectedVersion: number;
   localityId?: string;
   gigDraft: V1AdminGigCandidateGigDraftRequestBody;
+  venueSuggestionReplacements?: V1AdminVenueSuggestionReplacementRequestBody[];
+  removedVenueSuggestionNames?: string[];
 }
 
 export interface V1AdminRejectGigCandidateRequestBody {

@@ -85,6 +85,7 @@ export interface GigCandidate {
   version: number;
   source: GigCandidateSource;
   localityId?: string;
+  suggestedVenueNames?: string[];
   gigDraft: GigCandidateGigDraft;
   posts: GigCandidatePost[];
   gigId?: string;

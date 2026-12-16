@@ -96,6 +96,9 @@ export function mapV1AdminGigCandidateResponse(
   if (gigDraft.venueIds !== undefined) {
     response.gigDraft.venueIds = [...gigDraft.venueIds];
   }
+  if (gigCandidate.suggestedVenueNames !== undefined) {
+    response.suggestedVenueNames = [...gigCandidate.suggestedVenueNames];
+  }
   if (gigCandidate.location !== undefined) {
     const locality: V1AdminGigCandidateLocalityResponseBody = {
       id: gigCandidate.location.locality.id,
@@ -155,6 +158,18 @@ export function mapV1AdminUpdateGigCandidateGigDraftRequest(
   };
   if (params.body.localityId !== undefined) {
     result.localityId = params.body.localityId;
+  }
+  if (params.body.venueSuggestionReplacements !== undefined) {
+    result.venueSuggestionReplacements =
+      params.body.venueSuggestionReplacements.map((replacement) => ({
+        suggestedVenueName: replacement.suggestedVenueName,
+        venueId: replacement.venueId,
+      }));
+  }
+  if (params.body.removedVenueSuggestionNames !== undefined) {
+    result.removedVenueSuggestionNames = [
+      ...params.body.removedVenueSuggestionNames,
+    ];
   }
   return result;
 }

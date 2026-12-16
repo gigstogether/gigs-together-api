@@ -19,6 +19,9 @@ export function mapV1CreateGigCandidateRequest(
   if (body.gig.venueIds !== undefined) {
     gig.venueIds = body.gig.venueIds;
   }
+  if (body.gig.suggestedVenueNames !== undefined) {
+    gig.suggestedVenueNames = body.gig.suggestedVenueNames;
+  }
   if (body.gig.endDate !== undefined) {
     gig.endDate = body.gig.endDate;
   }

@@ -20,6 +20,7 @@ export interface CreateGigCandidateParams {
   status: GigCandidateStatus.New | GigCandidateStatus.Reviewing;
   source: GigCandidateSource;
   localityId?: string;
+  suggestedVenueNames?: string[];
   gigDraft: GigCandidateGigDraft;
 }
 
@@ -28,6 +29,8 @@ export interface UpdateGigCandidateGigDraftParams {
   expectedVersion: number;
   localityId?: string;
   gigDraft: GigCandidateGigDraft;
+  // Omit to keep suggestions; an empty list removes the stored field.
+  suggestedVenueNames?: string[];
 }
 
 export interface SendGigCandidateToModerationRecordParams {

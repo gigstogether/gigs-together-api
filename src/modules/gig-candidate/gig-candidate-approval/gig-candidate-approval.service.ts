@@ -37,6 +37,7 @@ import type {
 } from './repositories/gig-candidate-approval.repository';
 import type { GigCandidate } from '../types/gig-candidate.types';
 import {
+  GigCandidateApprovalValidationError,
   mapGigCandidateSourceToGigSource,
   requireApprovedGigId,
   validateGigCandidateGigDraftForApproval,
@@ -138,6 +139,15 @@ export class GigCandidateApprovalService {
     }
 
     this.assertExpectedVersionMatches(gigCandidate, params.expectedVersion);
+    if (gigCandidate.suggestedVenueNames !== undefined) {
+      throw new GigCandidateApprovalValidationError([
+        {
+          field: 'suggestedVenueNames',
+          code: 'invalid',
+          message: 'Select or create the suggested Venues before approval.',
+        },
+      ]);
+    }
     const validatedDraft = validateGigCandidateGigDraftForApproval(
       gigCandidate.gigDraft,
     );

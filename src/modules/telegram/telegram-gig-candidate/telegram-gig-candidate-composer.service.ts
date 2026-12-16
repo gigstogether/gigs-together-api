@@ -47,6 +47,7 @@ import { formatTelegramGigDates } from '../utils/telegram-date';
 
 const DIVIDER = '\n\n................................\n';
 const MISSING_CAPTION_FIELD_PLACEHOLDER = '-';
+const GIG_CANDIDATE_CAPTION_MAX_CHARS = 1_024;
 
 function getCaptionFieldValue(value: string | undefined): string {
   return value?.trim() || MISSING_CAPTION_FIELD_PLACEHOLDER;
@@ -406,6 +407,10 @@ export class TelegramGigCandidateComposerService {
     const { gigDraft, source, status } = gigCandidate;
 
     const isIntake = postType === PostType.Intake;
+    const actionLinks = this.buildActionLinks(params);
+    const isNew = status === GigCandidateStatus.New;
+    const shouldPreserveTrailingSpace = !isIntake || isNew;
+    const ending = `\n${actionLinks.join(' | ')}${shouldPreserveTrailingSpace ? '\n.' : ''}`;
 
     const isMessengerSource = isGigCandidateSourceMessengerUser(source);
     const sourceOriginTypeLabel =
@@ -435,14 +440,66 @@ export class TelegramGigCandidateComposerService {
         originalMessage === undefined
           ? sourceText
           : `${originalMessage}${sourceLabel}`;
+      const existingLocation = this.getLocationHtml(params.location);
+      const locationPrefix = '\n📍 ';
+      const venueSuggestions = this.buildVenueSuggestionsHtml(
+        gigCandidate.suggestedVenueNames,
+        GIG_CANDIDATE_CAPTION_MAX_CHARS -
+          content.length -
+          ending.length -
+          (existingLocation?.length ?? 0) -
+          locationPrefix.length -
+          3,
+      );
+      if (venueSuggestions !== '') {
+        content += `${locationPrefix}${this.getLocationHtml(params.location, venueSuggestions)}`;
+      }
     } else {
-      content = `${this.renderGigDraftCaption(params)}${originalMessageSection}${sourceLabel}`;
+      const draftCaption = this.renderGigDraftCaption(
+        params,
+        GIG_CANDIDATE_CAPTION_MAX_CHARS -
+          originalMessageSection.length -
+          sourceLabel.length -
+          ending.length,
+      );
+      content = `${draftCaption}${originalMessageSection}${sourceLabel}`;
     }
-    const actionLinks = this.buildActionLinks(params);
+    return `${content}${ending}`;
+  }
 
-    const isNew = status === GigCandidateStatus.New;
-    const shouldPreserveTrailingSpace = !isIntake || isNew;
-    return `${content}\n${actionLinks.join(' | ')}${shouldPreserveTrailingSpace ? '\n.' : ''}`;
+  private buildVenueSuggestionsHtml(
+    names: string[] | undefined,
+    maxLength: number,
+  ): string {
+    if (names === undefined) return '';
+
+    const prefix = '<i>';
+    const suffix = '</i>';
+    // Keep the full list in admin when the existing caption leaves no room for a summary.
+    if (maxLength < prefix.length + suffix.length + 1) return '';
+
+    const text = names.join(', ');
+    const escapedText = this.escapeTelegramHtmlText(text);
+    if (prefix.length + escapedText.length + suffix.length <= maxLength) {
+      return `${prefix}${escapedText}${suffix}`;
+    }
+
+    // Count escaped HTML conservatively and truncate only between complete Unicode characters and entities.
+    let summary = '';
+    for (const character of text) {
+      const escapedCharacter = this.escapeTelegramHtmlText(character);
+      if (
+        prefix.length +
+          summary.length +
+          escapedCharacter.length +
+          suffix.length +
+          1 >
+        maxLength
+      )
+        break;
+      summary += escapedCharacter;
+    }
+    return `${prefix}${summary}…${suffix}`;
   }
 
   private buildActionLinks(params: BuildGigCandidateCaptionParams): string[] {
@@ -483,6 +540,7 @@ export class TelegramGigCandidateComposerService {
 
   private renderGigDraftCaption(
     params: BuildGigCandidateCaptionParams,
+    maxLength: number,
   ): string {
     const { gigCandidate, location, postType } = params;
     const { gigDraft, status } = gigCandidate;
@@ -495,36 +553,53 @@ export class TelegramGigCandidateComposerService {
       gigDraft.date === undefined
         ? MISSING_CAPTION_FIELD_PLACEHOLDER
         : formatTelegramGigDates(gigDraft.date, gigDraft.endDate);
-    const locationText = this.getLocationText(location);
+    const templateParams = {
+      title: getCaptionFieldValue(titleLine),
+      dates,
+      venue: getCaptionFieldValue(this.getLocationHtml(location)),
+      ticketsUrl: getCaptionFieldValue(gigDraft.ticketsUrl),
+    };
+    const caption = this.telegramTemplates.render(
+      TELEGRAM_TEMPLATE_KEYS.mainGigWithoutLink,
+      templateParams,
+    );
+    // Reserve room for the separator between suggested Venues and the existing location.
+    const venueSuggestions = this.buildVenueSuggestionsHtml(
+      gigCandidate.suggestedVenueNames,
+      maxLength - caption.length - 3,
+    );
+    if (venueSuggestions === '') return caption;
 
+    templateParams.venue = getCaptionFieldValue(
+      this.getLocationHtml(location, venueSuggestions),
+    );
     return this.telegramTemplates.render(
       TELEGRAM_TEMPLATE_KEYS.mainGigWithoutLink,
-      {
-        title: getCaptionFieldValue(titleLine),
-        dates,
-        venue: getCaptionFieldValue(locationText),
-        ticketsUrl: getCaptionFieldValue(gigDraft.ticketsUrl),
-      },
+      templateParams,
     );
   }
 
-  private getLocationText(
+  private getLocationHtml(
     location: GigCandidateLocation | undefined,
+    venueSuggestions = '',
   ): string | undefined {
-    if (location === undefined) {
-      return undefined;
-    }
+    const venueNames =
+      location === undefined
+        ? []
+        : location.venues.map((venue) =>
+            this.escapeTelegramHtmlText(venue.name),
+          );
+    if (venueSuggestions !== '') venueNames.push(venueSuggestions);
 
-    const localityName = location.locality.qualifier
-      ? `${location.locality.name} (${location.locality.qualifier})`
-      : location.locality.name;
-    const venueNames = location.venues.map((venue) => venue.name).join(', ');
     const parts: string[] = [];
-    if (venueNames !== '') {
-      parts.push(venueNames);
+    if (venueNames.length > 0) parts.push(venueNames.join(', '));
+    if (location !== undefined) {
+      const localityName = location.locality.qualifier
+        ? `${location.locality.name} (${location.locality.qualifier})`
+        : location.locality.name;
+      parts.push(this.escapeTelegramHtmlText(localityName));
     }
-    parts.push(localityName);
-    return parts.join(' · ');
+    return parts.length === 0 ? undefined : parts.join(' · ');
   }
 
   private buildTitleLine(
