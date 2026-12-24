@@ -38,7 +38,6 @@ describe('AiLookupDevStubService', () => {
     expect(
       service.getStubGig({ name: 'Band', location: 'Barcelona' }),
     ).toMatchObject({
-      title: '[DEV STUB] Band',
       ticketsUrl: 'https://example.com/dev-stub',
       posterUrl: 'https://cdn.example/default.jpg',
       locationHint: {
@@ -48,6 +47,49 @@ describe('AiLookupDevStubService', () => {
       },
     });
   });
+
+  it.each([
+    [0, 'Band', 'Radiohead'],
+    [0.75, 'Band', 'The Paper Satellites feat. Iris Lane'],
+    [
+      0.99,
+      '',
+      'The Midnight Signals — No Way Home Tour with Special Guests Harbor Avenue',
+    ],
+  ])(
+    'should select the concert title for random value %s when the query name is %j',
+    (randomValue, name, title) => {
+      const service = createService({ AI_LOOKUP_DEV_STUB: 'true' });
+      vi.spyOn(Math, 'random').mockReturnValue(randomValue);
+
+      const gig = service.getStubGig({ name, location: 'Barcelona' });
+
+      expect(gig?.title).toBe(title);
+    },
+  );
+
+  it.each([
+    [0, 0, '2027-01-01T19:00:00.000Z'],
+    [0, 0.999, '2027-01-07T19:00:00.000Z'],
+    [0.5, 0, '2027-01-08T19:00:00.000Z'],
+    [0.5, 0.999, '2027-01-30T19:00:00.000Z'],
+    [0.999, 0, '2027-01-31T19:00:00.000Z'],
+    [0.999, 0.999, '2027-03-31T19:00:00.000Z'],
+  ])(
+    'should calculate the future date when the range and day draws are %s and %s',
+    (rangeDraw, dayDraw, date) => {
+      const service = createService({ AI_LOOKUP_DEV_STUB: 'true' });
+      vi.setSystemTime(new Date('2026-12-31T23:59:59.999Z'));
+      vi.spyOn(Math, 'random')
+        .mockReturnValueOnce(0)
+        .mockReturnValueOnce(rangeDraw)
+        .mockReturnValueOnce(dayDraw);
+
+      const gig = service.getStubGig({ name: 'Band', location: 'Barcelona' });
+
+      expect(gig?.date).toBe(date);
+    },
+  );
 
   it.each(['Barcelona, Spain', 'Barcelona', '  Barcelona, ES  ', ''])(
     'should return catalog names without query text when the location is %j',
@@ -102,7 +144,7 @@ describe('AiLookupDevStubService', () => {
 
       expect(
         service.getStubGig({ name: 'Band', location: 'Barcelona' }),
-      ).toMatchObject({ title: '[DEV STUB] Band' });
+      ).not.toBeNull();
     },
   );
 
@@ -124,7 +166,7 @@ describe('AiLookupDevStubService', () => {
         name: 'A test gig',
         location: 'Barcelona',
       }),
-    ).toMatchObject({ title: '[DEV STUB] A test gig' });
+    ).not.toBeNull();
   });
 
   it('should reject an invalid stub flag during initialization', () => {

@@ -61,6 +61,7 @@ These have no runtime defaults and are required even when only public API endpoi
 | `REFRESH_TOKEN_COOKIE_DOMAIN`                   | No       | Host-only                               | Refresh cookie domain.                                                                                                         |
 | `TELEGRAM_INIT_DATA_MAX_AGE_SEC`                | No       | `86400` (24 hours)                      | Maximum initData age / replay window, seconds.                                                                                 |
 | `SHOULD_SEND_GIG_SUBMISSION_FEEDBACK_TO_ADMINS` | No       | `false`                                 | Also send submission feedback DMs to admins.                                                                                   |
+| `WEEKLY_DIGEST_AUTO_POST_ENABLED`               | No       | `true`                                  | Set to `false` to skip Monday 12:00 (Europe/Madrid) posts and the four-hour startup catch-up. Manual posts remain available.   |
 | `CORS_ORIGINS`                                  | No       | Reflect origin, allow credentials       | `reflect` / `all`: same behavior; `*`: all origins without credentials; comma-separated origins: credential-enabled allowlist. |
 | `EXTERNAL_POSTER_URL_FALLBACK_ENABLED`          | No       | `true`                                  | Allow external poster URLs when a bucket public URL is unavailable.                                                            |
 
