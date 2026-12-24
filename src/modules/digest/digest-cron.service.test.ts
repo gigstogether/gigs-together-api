@@ -1,3 +1,4 @@
+import { ConfigService } from '@nestjs/config';
 import type { TestingModule } from '@nestjs/testing';
 import { Test } from '@nestjs/testing';
 import { AlertSeverity } from '@modules/alerting/alert-delivery';
@@ -14,20 +15,22 @@ import {
 } from './digest.service';
 
 describe('DigestCronService', () => {
-  let cronService: DigestCronService;
-
-  const createPostIfEligibleMock = vi.fn();
+  const createPostIfEligibleMock =
+    vi.fn<DigestService['createPostIfEligible']>();
   const reportFailureBestEffortMock =
     vi.fn<AlertingService['reportFailureBestEffort']>();
 
-  beforeEach(async () => {
-    vi.clearAllMocks();
-    createPostIfEligibleMock.mockResolvedValue(undefined);
-    reportFailureBestEffortMock.mockResolvedValue(undefined);
-
+  async function createService(flag?: string): Promise<DigestCronService> {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         DigestCronService,
+        {
+          provide: ConfigService,
+          useValue: {
+            get: (name: string) =>
+              name === 'WEEKLY_DIGEST_AUTO_POST_ENABLED' ? flag : undefined,
+          },
+        },
         {
           provide: DigestService,
           useValue: {
@@ -43,21 +46,44 @@ describe('DigestCronService', () => {
       ],
     }).compile();
 
-    cronService = module.get<DigestCronService>(DigestCronService);
+    return module.get(DigestCronService);
+  }
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    createPostIfEligibleMock.mockResolvedValue(undefined);
+    reportFailureBestEffortMock.mockResolvedValue(undefined);
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
+  it('should reject initialization when the automatic posting flag is invalid', async () => {
+    await expect(createService('invalid')).rejects.toThrow(
+      new Error('WEEKLY_DIGEST_AUTO_POST_ENABLED must be a boolean.'),
+    );
+  });
+
   describe('onModuleInit', () => {
-    it('should trigger digest post eligibility check once', () => {
+    it('should skip startup catch-up when automatic posting is disabled', async () => {
+      const cronService = await createService('false');
+
+      cronService.onModuleInit();
+
+      expect(createPostIfEligibleMock).not.toHaveBeenCalled();
+    });
+
+    it('should check eligibility once when the flag is unset', async () => {
+      const cronService = await createService();
+
       cronService.onModuleInit();
 
       expect(createPostIfEligibleMock).toHaveBeenCalledTimes(1);
     });
 
     it('should contain a failed startup catch-up without an unhandled rejection', async () => {
+      const cronService = await createService('true');
       const startupFailure = new DigestDeliveryError({
         message:
           'Telegram weekly digest send failed: Bad Request: chat not found',
@@ -105,13 +131,24 @@ describe('DigestCronService', () => {
   });
 
   describe('createWeeklyDigestPostScheduled', () => {
-    it('should delegate to digest post eligibility when the scheduled handler runs', async () => {
+    it('should skip the scheduled check when automatic posting is disabled', async () => {
+      const cronService = await createService('false');
+
+      await cronService.createWeeklyDigestPostScheduled();
+
+      expect(createPostIfEligibleMock).not.toHaveBeenCalled();
+    });
+
+    it('should check eligibility when the flag is blank', async () => {
+      const cronService = await createService('  ');
+
       await cronService.createWeeklyDigestPostScheduled();
 
       expect(createPostIfEligibleMock).toHaveBeenCalledTimes(1);
     });
 
     it('should report and preserve a scheduled digest failure', async () => {
+      const cronService = await createService('true');
       const scheduledFailure = new Error('Digest send failed');
       createPostIfEligibleMock.mockRejectedValueOnce(scheduledFailure);
 

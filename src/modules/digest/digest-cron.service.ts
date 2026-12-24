@@ -1,5 +1,7 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Cron } from '@nestjs/schedule';
+import { getConfigBoolean } from '@shared/utils/env';
 import {
   DigestService,
   DIGEST_POST_CRON_EXPRESSION,
@@ -16,6 +18,8 @@ import {
 } from '@modules/alerting/alerting.service';
 import { DigestDeliveryError } from './digest-delivery';
 
+const DEFAULT_WEEKLY_DIGEST_AUTO_POST_ENABLED = true;
+
 const WEEKLY_DIGEST_POST_FAILED_ALERT = {
   code: 'weeklyDigestPostFailed',
   severity: AlertSeverity.Warning,
@@ -31,14 +35,24 @@ interface ReportWeeklyDigestFailureParams {
 
 @Injectable()
 export class DigestCronService implements OnModuleInit {
-  private readonly logger = new Logger(DigestCronService.name);
+  private logger = new Logger(DigestCronService.name);
+  private readonly isAutoPostEnabled: boolean;
 
   constructor(
-    private readonly digestService: DigestService,
-    private readonly alertingService: AlertingService,
-  ) {}
+    private digestService: DigestService,
+    private alertingService: AlertingService,
+    configService: ConfigService,
+  ) {
+    this.isAutoPostEnabled =
+      getConfigBoolean(configService, 'WEEKLY_DIGEST_AUTO_POST_ENABLED') ??
+      DEFAULT_WEEKLY_DIGEST_AUTO_POST_ENABLED;
+  }
 
   onModuleInit(): void {
+    if (!this.isAutoPostEnabled) {
+      return;
+    }
+
     void this.createWeeklyDigestPostOnStartup();
   }
 
@@ -47,6 +61,10 @@ export class DigestCronService implements OnModuleInit {
     timeZone: DIGEST_POST_TIMEZONE,
   })
   async createWeeklyDigestPostScheduled(): Promise<void> {
+    if (!this.isAutoPostEnabled) {
+      return;
+    }
+
     this.logger.log('Scheduled weekly digest post started');
     try {
       await this.digestService.createPostIfEligible();

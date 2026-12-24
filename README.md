@@ -9,7 +9,7 @@ The API currently provides:
 
 - public REST endpoints for gigs, locations, supported locales, and translations
 - cookie-based auth endpoints for the admin and receiver clients
-- admin endpoints for dashboard, gig moderation, locale management, and digest publish
+- admin endpoints for dashboard, gig moderation, locale management, and weekly digest posting
 - Telegram webhook handling for admin/moderation flows
 - gig creation and editing endpoints for the receiver client
 - MongoDB persistence through Mongoose
@@ -462,8 +462,8 @@ Because `migrate.ts` reads `.env` by default, verify that `MONGO_URI` is availab
 - GigCandidate submission is available at `POST /v1/gig-candidates`; admin creation, lookup, editing, and moderation
   actions are under `/v1/admin/gig-candidates`
 - admin Gig editing, visibility, and main-post actions are under `/v1/admin/gigs/:publicId`
-- manual weekly digest publish is available at `POST /v1/admin/digest/publish` (admin JWT + `AdminGuard`; calls
-  `DigestService.publish()` directly)
+- admins can post the weekly digest manually via `POST /v1/admin/digest/post` even when
+  [automatic posting](docs/configuration/ENVIRONMENT.md#optional-application-settings) is disabled
 - approving a Reviewing GigCandidate atomically creates a visible Gig, then best-effort revalidates the Gig feed,
   creates the calendar event, updates the moderation post, and sends lifecycle feedback; posting to the main channel
   remains a separate Gig action

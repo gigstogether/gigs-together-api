@@ -7,6 +7,25 @@ import {
 } from '@shared/utils/env';
 import type { AiGigLookupParams, AiGigLookupResult } from './ai-lookup.types';
 
+const DEV_STUB_TITLES = [
+  'Radiohead',
+  'Arctic Monkeys',
+  'Velvet Transit — After Hours Tour',
+  'Foo Fighters — Live in Barcelona',
+  'The Strokes',
+  'June Static — Album Release Show',
+  'Paramore',
+  'The Paper Satellites feat. Iris Lane',
+  'Northbound Lights',
+  'The Midnight Signals — No Way Home Tour with Special Guests Harbor Avenue',
+];
+
+const DEV_STUB_DATE_RANGES = [
+  { minDays: 1, maxDays: 7 },
+  { minDays: 8, maxDays: 30 },
+  { minDays: 31, maxDays: 90 },
+];
+
 @Injectable()
 export class AiLookupDevStubService {
   private readonly logger = new Logger(AiLookupDevStubService.name);
@@ -43,7 +62,7 @@ export class AiLookupDevStubService {
       `[AI lookup dev stub] name=${JSON.stringify(params.name)} location=${JSON.stringify(params.location)}`,
     );
 
-    return this.buildStubGig(params);
+    return this.buildStubGig();
   }
 
   private shouldUseStub(params: AiGigLookupParams): boolean {
@@ -63,13 +82,20 @@ export class AiLookupDevStubService {
     return haystack.includes(this.stubKeyword);
   }
 
-  private buildStubGig(params: AiGigLookupParams): AiGigLookupResult {
+  private buildStubGig(): AiGigLookupResult {
+    const titleIndex = Math.floor(Math.random() * DEV_STUB_TITLES.length);
+    const dateRangeIndex = Math.floor(
+      Math.random() * DEV_STUB_DATE_RANGES.length,
+    );
+    const { minDays, maxDays } = DEV_STUB_DATE_RANGES[dateRangeIndex];
+    const daysAhead =
+      minDays + Math.floor(Math.random() * (maxDays - minDays + 1));
     const now = new Date();
     const futureDate = new Date(
       Date.UTC(
         now.getUTCFullYear(),
         now.getUTCMonth(),
-        now.getUTCDate() + 14,
+        now.getUTCDate() + daysAhead,
         19,
         0,
         0,
@@ -77,12 +103,8 @@ export class AiLookupDevStubService {
       ),
     );
 
-    const normalizedName = params.name.trim();
-    const title = normalizedName
-      ? `[DEV STUB] ${normalizedName}`
-      : '[DEV STUB] Example Gig';
     return {
-      title,
+      title: DEV_STUB_TITLES[titleIndex],
       date: futureDate.toISOString(),
       ticketsUrl: AiLookupDevStubService.DEV_STUB_TICKETS_URL,
       posterUrl: this.defaultGigPosterUrl,
